@@ -112,7 +112,7 @@ export interface GoalContribution {
   date: string
   amount: number
   /** Откуда пришли деньги: parent = родитель, chore = выполнил задание */
-  source: 'parent' | 'chore'
+  source: 'parent' | 'child' | 'chore'
   sourceLabel: string
 }
 

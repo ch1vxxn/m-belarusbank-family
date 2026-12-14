@@ -352,19 +352,22 @@ const categoriesStats = computed(() => {
 
         <!-- КОПИЛКИ -->
         <div v-if="activeTab === 'savings'" class="space-y-4">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 bg-[#00A651]/10 rounded-full flex items-center justify-center text-2xl">🚲</div>
-            <div>
-              <p class="text-[15px] font-semibold">{{ family.savingsGoal.title }}</p>
-              <p class="text-[13px] text-black/50 dark:text-white/50">{{ family.savingsGoal.current }} / {{ family.savingsGoal.target }} BYN</p>
+          <p v-if="family.savingsGoals.length === 0" class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">Копилок пока нет</p>
+          <div v-for="goal in family.savingsGoals" :key="goal.id" class="space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 bg-[#00A651]/10 rounded-full flex items-center justify-center text-2xl">{{ goal.icon }}</div>
+              <div>
+                <p class="text-[15px] font-semibold">{{ goal.title }}</p>
+                <p class="text-[13px] text-black/50 dark:text-white/50">{{ goal.current }} / {{ goal.target }} BYN</p>
+              </div>
             </div>
+            <div class="w-full bg-black/10 dark:bg-white/10 rounded-full h-2.5">
+              <div class="bg-[#00A651] h-2.5 rounded-full" :style="{ width: Math.min(100, (goal.current / goal.target) * 100) + '%' }"></div>
+            </div>
+            <button @click="router.push({ name: 'savings-goal', query: { goal: goal.id } })" class="w-full mt-2 bg-black/5 dark:bg-[#2C2C2E] py-3 rounded-xl font-medium text-[14px] hover:bg-black/10 dark:hover:bg-[#3C3C3E] transition-colors">
+              Перейти к копилке
+            </button>
           </div>
-          <div class="w-full bg-black/10 dark:bg-white/10 rounded-full h-2.5">
-            <div class="bg-[#00A651] h-2.5 rounded-full" :style="{ width: family.goalProgress + '%' }"></div>
-          </div>
-          <button @click="router.push('/goal')" class="w-full mt-2 bg-black/5 dark:bg-[#2C2C2E] py-3 rounded-xl font-medium text-[14px] hover:bg-black/10 dark:hover:bg-[#3C3C3E] transition-colors">
-            Перейти к копилке
-          </button>
         </div>
 
         <!-- ЗАДАНИЯ -->

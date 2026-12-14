@@ -29,12 +29,10 @@ function addChore() {
     family.setNotice('error', 'Введите название задания')
     return
   }
-  family.chores.push({
-    id: `ch-${Date.now()}`,
-    title: newTitle.value.trim(),
-    reward: newReward.value,
-    completed: false,
-  })
+  if (!family.addChore(newTitle.value, newReward.value)) {
+    family.setNotice('error', 'Не удалось создать задание')
+    return
+  }
   family.setNotice('success', 'Задание создано')
   isAddModalOpen.value = false
   newTitle.value = ''
@@ -46,7 +44,7 @@ function addChore() {
   <div class="min-h-screen bg-[#0A0A0A] text-white pb-24 font-sans relative">
     <header class="flex items-center justify-between px-5 pt-8 pb-4">
       <button @click="goBack" class="text-white/80"><ChevronLeft class="w-7 h-7" /></button>
-      <h1 class="text-[17px] font-semibold">Задания Миши</h1>
+      <h1 class="text-[17px] font-semibold">{{ family.child ? `Задания · ${family.child.name}` : 'Задания' }}</h1>
       <button @click="isAddModalOpen = true" class="text-[#00A651] hover:opacity-80 transition-opacity">
         <Plus class="w-6 h-6" />
       </button>
@@ -54,6 +52,7 @@ function addChore() {
 
     <main class="px-5 space-y-4">
       <NoticeBanner v-if="family.notice" :notice="family.notice" @dismiss="family.clearNotice()" />
+      <p v-if="family.chores.length === 0" class="py-6 text-center text-sm text-white/50">Заданий пока нет</p>
 
       <div v-for="chore in family.chores" :key="chore.id" class="bg-[#1C1C1E] rounded-2xl p-4 flex flex-col gap-3">
         <div class="flex justify-between items-start">

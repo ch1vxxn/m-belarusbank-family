@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useFamilyStore } from '@/stores/family'
-import { ChevronLeft, Bike, CheckCircle2 } from 'lucide-vue-next'
+import { ChevronLeft, CheckCircle2 } from 'lucide-vue-next'
 
+const route = useRoute()
 const router = useRouter()
 const family = useFamilyStore()
+const goal = computed(() => {
+  const goalId = route.query.goal
+  return goalId == null ? family.savingsGoals[0] : family.savingsGoals.find((entry) => entry.id === goalId)
+})
+const goalProgress = computed(() => goal.value
+  ? Math.min(100, Math.round((goal.value.current / goal.value.target) * 100))
+  : 0)
 
 // Баланс родителя (активная карта)
 const parentCardBalance = computed(
@@ -36,14 +44,18 @@ function openModal(): void {
 }
 
 async function handleDeposit(): Promise<void> {
-  errorMsg.value = ''
+  const goalId = goal.value?.id
+  if (!goalId || isProcessing.value) return
 
-  if (amount.value <= 0) {
+  errorMsg.value = ''
+  const deposit = amount.value
+
+  if (!Number.isFinite(deposit) || deposit <= 0) {
     errorMsg.value = 'Сумма должна быть больше нуля'
     return
   }
 
-  if (amount.value > parentCardBalance.value) {
+  if (deposit > parentCardBalance.value) {
     errorMsg.value = `Недостаточно средств. Доступно: ${parentCardBalanceFormatted.value}`
     return
   }
@@ -51,9 +63,9 @@ async function handleDeposit(): Promise<void> {
   isProcessing.value = true
   await new Promise((resolve) => setTimeout(resolve, 800))
 
-  const ok = family.depositToGoal(amount.value)
+  const ok = family.depositToGoal(goalId, deposit)
   if (ok) {
-    lastDeposited.value = amount.value
+    lastDeposited.value = deposit
     isSuccess.value = true
     setTimeout(() => {
       isModalOpen.value = false
@@ -86,26 +98,24 @@ function formatDate(dateStr: string): string {
       <div class="w-7"></div>
     </header>
 
-    <main class="px-5 mt-4 space-y-6">
+    <main v-if="goal" class="px-5 mt-4 space-y-6">
       <!-- Основной блок цели -->
       <div class="bg-white dark:bg-[#1C1C1E] shadow-sm dark:shadow-none rounded-3xl p-6 text-center relative overflow-hidden border border-black/5 dark:border-transparent transition-colors">
-        <div class="mx-auto w-20 h-20 bg-[#00A651]/10 rounded-full flex items-center justify-center mb-4">
-          <Bike class="w-10 h-10 text-[#00A651]" stroke-width="1.5" />
-        </div>
+        <div class="mx-auto w-20 h-20 bg-[#00A651]/10 rounded-full flex items-center justify-center mb-4 text-4xl">{{ goal.icon }}</div>
 
-        <h2 class="text-2xl font-bold">{{ family.savingsGoal.title }}</h2>
+        <h2 class="text-2xl font-bold">{{ goal.title }}</h2>
         <p class="text-black/50 dark:text-white/50 mt-1 text-sm">
-          Накоплено {{ family.savingsGoal.current }} из {{ family.savingsGoal.target }} BYN
+          Накоплено {{ goal.current }} из {{ goal.target }} BYN
         </p>
 
         <div class="mt-6 relative">
           <div class="w-full bg-black/10 dark:bg-white/10 rounded-full h-4">
             <div
               class="bg-[#00A651] h-4 rounded-full transition-all duration-700"
-              :style="{ width: family.goalProgress + '%' }"
+              :style="{ width: goalProgress + '%' }"
             ></div>
           </div>
-          <p class="text-[#00A651] font-bold mt-2 text-lg">{{ family.goalProgress }}%</p>
+          <p class="text-[#00A651] font-bold mt-2 text-lg">{{ goalProgress }}%</p>
         </div>
       </div>
 
@@ -122,7 +132,7 @@ function formatDate(dateStr: string): string {
         <h3 class="text-[15px] font-semibold mb-3">История</h3>
         <div class="bg-white dark:bg-[#1C1C1E] shadow-sm dark:shadow-none rounded-2xl p-4 space-y-3 border border-black/5 dark:border-transparent transition-colors">
           <div
-            v-for="item in family.goalHistory"
+            v-for="item in goal.history"
             :key="item.id"
             class="flex justify-between items-center border-b border-black/5 dark:border-white/5 last:border-0 pb-3 last:pb-0"
           >
@@ -132,16 +142,17 @@ function formatDate(dateStr: string): string {
             </div>
             <p class="font-semibold text-[#00A651]">+{{ item.amount }} BYN</p>
           </div>
-          <p v-if="family.goalHistory.length === 0" class="text-sm text-black/40 dark:text-white/40 text-center">
+          <p v-if="goal.history.length === 0" class="text-sm text-black/40 dark:text-white/40 text-center">
             Пока нет пополнений
           </p>
         </div>
       </section>
     </main>
+    <p v-else class="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">Копилка не найдена</p>
 
     <!-- МОДАЛКА ПОПОЛНЕНИЯ -->
     <div
-      v-if="isModalOpen"
+      v-if="isModalOpen && goal"
       class="fixed inset-0 bg-black/60 z-50 flex items-end justify-center sm:items-center"
       @click.self="isModalOpen = false"
     >

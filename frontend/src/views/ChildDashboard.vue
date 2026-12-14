@@ -336,65 +336,30 @@ function selectAnswer(index: number) {
   }, 800)
 }
 
-// ── КОПИЛКИ (Список целей) ──
-interface GoalItem {
-  title: string
-  icon: string
-  current: number
-  target: number
-  createdAt: string
-}
-
-const savingsGoals = ref<GoalItem[]>([])
-
-function initGoals() {
-  savingsGoals.value = [
-    {
-      title: family.savingsGoal.title,
-      icon: family.savingsGoal.icon,
-      current: family.savingsGoal.current,
-      target: family.savingsGoal.target,
-      createdAt: family.savingsGoal.createdAt,
-    },
-  ]
-}
-
-initGoals()
-
+// ── КОПИЛКИ ──
 const isNewGoalModalOpen = ref(false)
 const newGoalTitle = ref('')
 const newGoalTarget = ref(100)
 
 const isSavingsDepositOpen = ref(false)
-const savingsDepositGoalIndex = ref(0)
+const savingsDepositGoalId = ref('')
 const depositAmount = ref(10)
 
 function createGoal() {
-  if (!newGoalTitle.value.trim()) return
-  savingsGoals.value.push({
-    title: newGoalTitle.value.trim(),
-    icon: '🎯',
-    current: 0,
-    target: newGoalTarget.value,
-    createdAt: new Date().toISOString().slice(0, 10),
-  })
+  if (!family.addSavingsGoal(newGoalTitle.value, newGoalTarget.value)) return
   newGoalTitle.value = ''
   newGoalTarget.value = 100
   isNewGoalModalOpen.value = false
 }
 
-function openSavingsDeposit(index: number) {
-  savingsDepositGoalIndex.value = index
+function openSavingsDeposit(goalId: string) {
+  savingsDepositGoalId.value = goalId
   depositAmount.value = 10
   isSavingsDepositOpen.value = true
 }
 
 function depositToGoal() {
-  if (depositAmount.value <= 0 || depositAmount.value > family.childBalance) return
-  const goal = savingsGoals.value[savingsDepositGoalIndex.value]
-  if (!goal) return
-  family.childBalance -= depositAmount.value
-  goal.current += depositAmount.value
+  if (!family.depositToGoal(savingsDepositGoalId.value, depositAmount.value, 'child')) return
   depositAmount.value = 10
   isSavingsDepositOpen.value = false
 }
@@ -574,12 +539,13 @@ function iconByName(name: string) {
       <div v-if="activeTab === 'savings'" class="space-y-5 pt-2">
         <div class="flex items-center justify-between">
           <h2 class="text-[17px] font-bold">Большие мечты</h2>
-          <button @click="isNewGoalModalOpen = true" class="w-9 h-9 rounded-full bg-[#00A651] text-white flex items-center justify-center hover:bg-[#009448] transition-colors">
+          <button @click="isNewGoalModalOpen = true" aria-label="Добавить копилку" class="w-9 h-9 rounded-full bg-[#00A651] text-white flex items-center justify-center hover:bg-[#009448] transition-colors">
             <Plus class="w-5 h-5" />
           </button>
         </div>
 
-        <div v-for="(goal, gi) in savingsGoals" :key="goal.createdAt"
+        <p v-if="family.savingsGoals.length === 0" class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Копилок пока нет</p>
+        <div v-for="goal in family.savingsGoals" :key="goal.id"
           class="rounded-2xl p-5 bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center gap-3">
@@ -596,7 +562,7 @@ function iconByName(name: string) {
           </div>
           <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
             <span class="flex items-center gap-1 text-[13px] text-red-500"><Heart class="w-4 h-4 fill-red-500" /> Родитель +30%</span>
-            <button @click="openSavingsDeposit(gi)" class="text-[13px] text-[#00A651] font-medium hover:underline">Сдача сюда</button>
+            <button @click="openSavingsDeposit(goal.id)" class="text-[13px] text-[#00A651] font-medium hover:underline">Сдача сюда</button>
           </div>
         </div>
       </div>
@@ -604,7 +570,12 @@ function iconByName(name: string) {
       <!-- ═══════════════ ВКЛАДКА: ЗАДАНИЯ ═══════════════ -->
       <div v-if="activeTab === 'tasks'" class="space-y-5 pt-2">
         <h2 class="text-[17px] font-bold">От родителей</h2>
-        <div class="rounded-2xl p-5 bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5">
+        <p v-if="family.chores.length === 0 && family.child?.id !== 'child-1'" class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Заданий пока нет</p>
+        <div v-for="chore in family.chores" :key="chore.id" class="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-[#1C1C1E]">
+          <p class="text-[15px] font-medium" :class="{ 'line-through': chore.completed }">{{ chore.title }}</p>
+          <span class="shrink-0 text-sm font-semibold text-[#00A651]">+{{ chore.reward }} BYN</span>
+        </div>
+        <div v-if="family.child?.id === 'child-1'" class="rounded-2xl p-5 bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5">
           <div class="flex items-center gap-4 mb-4">
             <div class="w-14 h-14 rounded-full bg-[#00A651]/10 flex items-center justify-center shrink-0">
               <span class="text-[#00A651] text-lg font-bold">60%</span>

@@ -15,6 +15,8 @@ import type {
   ServerChild
 } from '@/types'
 
+type ChildSavingsGoal = SavingsGoal & { history: GoalContribution[] }
+
 export interface Notification {
   id: string
   title: string
@@ -71,16 +73,23 @@ export const useFamilyStore = defineStore('family', () => {
     { id: 'cafe', label: 'Кафе', isAllowed: false },
   ])
 
-  const savingsGoal = ref<SavingsGoal>({
-    id: 'goal-1', title: 'Новый велосипед', icon: '🚲', current: 120, target: 300, createdAt: '2026-09-01',
+  const goalsByChild = ref<Record<string, ChildSavingsGoal[]>>({
+    'child-1': [{
+      id: 'goal-1', title: 'Новый велосипед', icon: '🚲', current: 120, target: 300,
+      createdAt: '2026-09-01', history: [],
+    }],
   })
+  const savingsGoals = computed(() => goalsByChild.value[child.value?.id ?? ''] ?? [])
+  let nextGoalId = 2
+  let nextContributionId = 1
 
-  const goalHistory = ref<GoalContribution[]>([])
-  
-  const chores = ref<Chore[]>([
-    { id: 'ch1', title: 'Помыть посуду', reward: 5, completed: false },
-    { id: 'ch2', title: 'Сделать уроки', reward: 3, completed: false },
-  ])
+  const choresByChild = ref<Record<string, Chore[]>>({
+    'child-1': [
+      { id: 'ch1', title: 'Помыть посуду', reward: 5, completed: false },
+      { id: 'ch2', title: 'Сделать уроки', reward: 3, completed: false },
+    ],
+  })
+  const chores = computed(() => choresByChild.value[child.value?.id ?? ''] ?? [])
 
   const notifications = ref<Notification[]>([])
   
@@ -95,10 +104,6 @@ export const useFamilyStore = defineStore('family', () => {
   const childBalanceFormatted = computed(() => formatMoney(childBalance.value))
   const parentBalance = computed(() => cards.value[currentCardIndex.value]?.balance ?? 0)
   const parentBalanceFormatted = computed(() => formatMoney(parentBalance.value))
-
-  const goalProgress = computed(() =>
-    Math.min(100, Math.round((savingsGoal.value.current / savingsGoal.value.target) * 100))
-  )
 
   const transactionsGrouped = computed(() => {
     const groups: Record<string, Transaction[]> = {}
@@ -234,18 +239,45 @@ export const useFamilyStore = defineStore('family', () => {
   }
 
   // ── ЛОКАЛЬНЫЕ ЭКШЕНЫ ──
-  function depositToGoal(amount: number) {
-    const activeCard = cards.value[currentCardIndex.value]
+  function addSavingsGoal(title: string, target: number) {
+    const owner = child.value
+    if (!owner || !title.trim() || !Number.isFinite(target) || target <= 0) return false
+
+    const goal: ChildSavingsGoal = {
+      id: `goal-${nextGoalId++}`, title: title.trim(), icon: '🎯', current: 0,
+      target, createdAt: todayISO(), history: [],
+    }
+    goalsByChild.value[owner.id] = [...savingsGoals.value, goal]
+    return true
+  }
+
+  function depositToGoal(goalId: string, amount: number, source: 'parent' | 'child' = 'parent') {
     const recipient = child.value
-    if (!activeCard || !recipient?.card.isActive || amount <= 0 || amount > activeCard.balance) return false
+    const goal = savingsGoals.value.find((entry) => entry.id === goalId)
+    const payer = source === 'parent' ? cards.value[currentCardIndex.value] : recipient
+    const kopecks = Math.round(amount * 100)
+    if (!recipient || !goal || !payer || !Number.isFinite(amount) || amount <= 0
+      || amount !== kopecks / 100 || amount > payer.balance) return false
+    if (source === 'parent' && !recipient.card.isActive) return false
 
-    activeCard.balance -= amount
-    savingsGoal.value.current += amount
+    payer.balance = (Math.round(payer.balance * 100) - kopecks) / 100
+    goal.current = (Math.round(goal.current * 100) + kopecks) / 100
 
-    goalHistory.value.unshift({
-      id: `gc-${Date.now()}`, date: todayISO(), amount, source: 'parent', sourceLabel: 'Пополнение от родителя',
+    goal.history.unshift({
+      id: `gc-${nextContributionId++}`, date: todayISO(), amount, source,
+      sourceLabel: source === 'parent' ? 'Пополнение от родителя' : 'Пополнение со своей карты',
     })
-    pushTransaction(recipient.id, 'Пополнение копилки', amount)
+    if (source === 'parent') pushTransaction(recipient.id, 'Пополнение копилки', amount)
+    return true
+  }
+
+  function addChore(title: string, reward: number) {
+    const owner = child.value
+    if (!owner || !title.trim() || !Number.isFinite(reward) || reward < 0) return false
+
+    choresByChild.value[owner.id] = [...chores.value, {
+      id: `ch-${Date.now()}`, title: title.trim(), reward, completed: false,
+    }]
     return true
   }
 
@@ -317,9 +349,9 @@ export const useFamilyStore = defineStore('family', () => {
 
   return {
     cards, addCard, card, childBalance, child, children, activeChildIndex, addChild, limits,
-    transactions, spendingCategories, savingsGoal, goalHistory, chores, notifications, notice,
+    transactions, spendingCategories, savingsGoals, addSavingsGoal, chores, addChore, notifications, notice,
     currentCardIndex, cardColor, childBalanceFormatted, parentBalance, parentBalanceFormatted,
-    goalProgress, transactionsGrouped, isAnyModalOpen, transfer, depositToGoal, completeChore,
+    transactionsGrouped, isAnyModalOpen, transfer, depositToGoal, completeChore,
     resolveRequest, clearNotifications, setNotice, setDailyLimit, toggleSpendingCategory, clearNotice,
     setCurrentCardIndex, deleteNotification, toggleCardActive, setCardColor,
     setPerPurchase, setMonthlyLimit, setApprovalThreshold, permissions, togglePermission,
