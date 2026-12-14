@@ -1,60 +1,85 @@
-# Семейный банкинг — бэкенд (Go)
+# Семейный банкинг на Go
 
-MVP-функция: перевод карманных денег от родителя к ребёнку.
-Данные хранятся in-memory, база данных (PostgreSQL) — на следующем этапе.
+SQLite хранит профили, счета и операции в файле. Балансы в базе выражены целым числом копеек. Списание, зачисление и запись в истории происходят в одной транзакции.
 
 ## Запуск
 
-```bash
+В PowerShell из корня проекта:
+
+~~~powershell
 cd backend
+$env:FAMILY_ADMIN_PASSWORD = 'exam-local-demo'
 go run .
-```
+~~~
 
-Сервер слушает `http://localhost:8080`.
-Требуется Go 1.22+ (используются только возможности стандартной библиотеки — `net/http`, `sync`, `encoding/json`; сторонние зависимости не нужны).
+В Bash из корня проекта:
 
-## Эндпоинты
+~~~bash
+cd backend
+FAMILY_ADMIN_PASSWORD='exam-local-demo' go run .
+~~~
 
-| Метод | Путь                     | Описание                                                                 |
-|-------|--------------------------|--------------------------------------------------------------------------|
-| GET   | `/api/family/state`      | Текущее состояние семьи: баланс родителя, баланс ребёнка, список задач.  |
-| POST  | `/api/family/transfer`   | Перевод денег родитель → ребёнок. Тело: `{ "amount": 10 }`.              |
+Откройте [http://127.0.0.1:8080/admin](http://127.0.0.1:8080/admin) и войдите с логином **admin** и своим паролем из переменной окружения. Пароль в примере предназначен для локальной демонстрации.
 
-### Ответ `GET /api/family/state`
+## Модели и миграции
 
-```json
-{
-  "parentBalance": 100,
-  "childBalance": 20,
-  "tasks": ["Собрать портфель к школе", "Помыть посуду после ужина"]
-}
-```
+- [models.go](models.go) описывает детский профиль, карту, перевод и денежный запрос.
+- [001_family.up.sql](migrations/001_family.up.sql) создаёт таблицы и задаёт начальный баланс родительской карты 2 000 BYN и Миши 30 BYN.
+- [001_family.down.sql](migrations/001_family.down.sql) откатывает схему. Сервер автоматически применяет `up` при запуске, SQLite хранит номер версии в `PRAGMA user_version`.
 
-### Пример `POST /api/family/transfer`
+Из папки `backend` можно отдельно проверить версию, применить миграцию и запустить тесты:
 
-```bash
-curl -X POST http://localhost:8080/api/family/transfer \
-  -H "Content-Type: application/json" \
-  -d '{"amount": 10}'
-```
+~~~powershell
+go run . migrate status
+go run . migrate up
+go test ./...
+~~~
 
-```json
-{
-  "parentBalance": 90,
-  "childBalance": 30,
-  "message": "Перевод выполнен успешно"
-}
-```
+Для проверки отката укажите отдельный файл через `FAMILY_DB_PATH`. Команда `go run . migrate down` удаляет таблицы и данные проекта из выбранной базы.
 
-Ошибки возвращаются в формате `{ "error": "..." }` со статусом:
+## Настройки
 
-- `400` — сумма ≤ 0 или некорректный JSON;
-- `422` — недостаточно средств у родителя.
+| Переменная | Значение |
+| --- | --- |
+| `FAMILY_DB_PATH` | `data/family.sqlite` по умолчанию |
+| `FAMILY_ADDR` | `127.0.0.1:8080` по умолчанию |
+| `FAMILY_ADMIN_USER` | `admin` по умолчанию |
+| `FAMILY_ADMIN_PASSWORD` | Пароль админки. При пустом значении админка отвечает `503` |
+| `FAMILY_CORS_ORIGIN` | Разрешённый адрес браузерного клиента, по умолчанию `http://localhost:5173` |
+| `FAMILY_API_TOKEN` | Bearer-токен основного API. Обязателен для адреса вне loopback |
+| `FAMILY_CHILD_TOKEN` и `FAMILY_PARENT_TOKEN` | Отдельные Bearer-токены создания и одобрения денежных запросов |
 
-## CORS
+Для доступа извне используйте HTTPS перед сервером и задайте отдельный пароль и токены. При стандартном адресе локальный Vue-клиент может использовать основное API без токена. Демосайт GitHub Pages живёт отдельно от локального Go-сервера.
 
-Сервер разрешает запросы только с `http://localhost:5173` (Vite dev-сервер фронтенда), включая preflight `OPTIONS` для POST с `Content-Type: application/json`.
+## HTTP API
 
-## Структура
+| Метод и путь | Назначение |
+| --- | --- |
+| `GET /admin` | Админка с входом через HTTP Basic |
+| `GET /api/family/state` | Балансы, карты и детские профили |
+| `POST /api/family/child` | Создание профиля. Поля `name`, `age` |
+| `POST /api/family/card` | Создание карты. Поле `design` |
+| `POST /api/family/transfer` | Перевод. Поля `cardId`, `childId`, `amount` |
+| `GET /api/family/transfers?childId=child-1` | До 100 последних переводов. Параметр `childId` необязателен |
+| `POST /api/family/request` | Запрос с токеном ребёнка. Поля `childId`, `amount`, `reason` |
+| `POST /api/family/request/approve` | Одобрение с токеном родителя. Поля `id`, `cardId`. Пустое тело выбирает последний ожидающий запрос |
 
-- `main.go` — весь сервер: in-memory сервис (`familyService`), обработчики, CORS-middleware, роутер.
+Для совместимости перевод с телом `{"amount":10}` использует первую карту и профиль Миши. Для другого ребёнка передайте его `childId`. Некорректная сумма получает `400`, отсутствующая запись — `404`, недостаток средств — `422`, повторное одобрение по ID — `409`.
+
+Пример из PowerShell:
+
+~~~powershell
+$base = 'http://127.0.0.1:8080/api/family'
+$child = Invoke-RestMethod "$base/child" -Method Post -ContentType 'application/json' -Body (@{
+  name = 'Катя'
+  age = 12
+} | ConvertTo-Json)
+Invoke-RestMethod "$base/transfer" -Method Post -ContentType 'application/json' -Body (@{
+  cardId = 1
+  childId = $child.id
+  amount = 10
+} | ConvertTo-Json)
+Invoke-RestMethod "$base/transfers?childId=$($child.id)"
+~~~
+
+На защите создайте ребёнка через админку, пополните его баланс, перезапустите сервер и найдите перевод в истории. Затем покажите миграцию и обработку успешного и ошибочного запроса в Postman или PowerShell.

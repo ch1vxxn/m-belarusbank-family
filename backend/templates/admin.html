@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Управление семейным банкингом</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", sans-serif; color: #152720; background: #edf3ef; }
+    body { margin: 0; }
+    header { background: #12392c; color: #fff; padding: 2rem max(1rem, calc((100vw - 70rem) / 2)); }
+    h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.2rem); }
+    header p { margin: .65rem 0 0; color: #cfe5d8; }
+    main { max-width: 70rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h2 { font-size: 1.05rem; margin: 0 0 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+    section { background: white; border: 1px solid #d5e3da; border-radius: .75rem; padding: 1.25rem; min-width: 0; }
+    .data { margin-top: 1rem; }
+    .scroll { overflow: auto; }
+    form, label { display: grid; gap: .4rem; }
+    form { gap: .9rem; }
+    input, select, button { font: inherit; border-radius: .45rem; padding: .6rem .7rem; border: 1px solid #a9bdb1; background: white; color: #152720; min-width: 0; }
+    button { background: #12643f; color: white; border-color: #12643f; cursor: pointer; justify-self: start; }
+    :focus-visible { outline: 3px solid #327a5b; outline-offset: 2px; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    th, td { padding: .6rem .55rem; border-bottom: 1px solid #d5e3da; white-space: nowrap; }
+    th { color: #466155; font-size: .85rem; }
+    .notice, .error { margin: 0 0 1rem; padding: .8rem 1rem; border-radius: .5rem; }
+    .notice { background: #d7eadf; }
+    .error { background: #f9e2df; color: #772b22; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Управление семейным банкингом</h1>
+  <p>Учебные счета в BYN</p>
+</header>
+<main>
+  {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  <div class="grid">
+    <section aria-labelledby="child-heading">
+      <h2 id="child-heading">Новый ребёнок</h2>
+      <form action="/admin" method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="action" value="child">
+        <label>Имя <input name="name" maxlength="100" required></label>
+        <label>Возраст <input name="age" type="number" min="7" max="17" required></label>
+        <button>Добавить ребёнка</button>
+      </form>
+    </section>
+    <section aria-labelledby="card-heading">
+      <h2 id="card-heading">Новая карта родителя</h2>
+      <form action="/admin" method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="action" value="card">
+        <label>Дизайн <select name="design">
+          <option value="emerald">Изумруд</option><option value="sunset">Закат</option>
+          <option value="sky">Небо</option><option value="glass">Стекло</option>
+        </select></label>
+        <button>Добавить карту</button>
+      </form>
+    </section>
+    <section aria-labelledby="transfer-heading">
+      <h2 id="transfer-heading">Перевод ребёнку</h2>
+      <form action="/admin" method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="action" value="transfer">
+        <label>Карта отправителя <select name="cardId" required>
+          {{range .State.Cards}}{{if .IsActive}}<option value="{{.ID}}">{{.Title}} · {{printf "%.2f" .Balance}} BYN</option>{{end}}{{end}}
+        </select></label>
+        <label>Получатель <select name="childId" required>
+          {{range .State.Children}}<option value="{{.ID}}">{{.Name}} · {{.Age}} лет</option>{{end}}
+        </select></label>
+        <label>Сумма в BYN <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <button>Перевести</button>
+      </form>
+    </section>
+  </div>
+  <div class="grid data">
+    <section aria-labelledby="children-heading">
+      <h2 id="children-heading">Дети</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Имя</th><th>Возраст</th><th>Баланс, BYN</th></tr></thead>
+        <tbody>{{range .State.Children}}<tr><td>{{.Name}}</td><td>{{.Age}}</td><td>{{printf "%.2f" .Balance}}</td></tr>{{end}}</tbody>
+      </table></div>
+    </section>
+    <section aria-labelledby="history-heading">
+      <h2 id="history-heading">История переводов</h2>
+      {{if .Transfers}}
+      <div class="scroll"><table>
+        <thead><tr><th>Получатель</th><th>Сумма, BYN</th><th>Дата, UTC</th></tr></thead>
+        <tbody>{{range .Transfers}}<tr><td>{{.ChildName}}</td><td>{{printf "%.2f" .Amount}}</td><td>{{.CreatedAt}}</td></tr>{{end}}</tbody>
+      </table></div>
+      {{else}}<p>Переводов пока нет.</p>{{end}}
+    </section>
+  </div>
+</main>
+</body>
+</html>
