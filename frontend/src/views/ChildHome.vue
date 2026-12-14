@@ -64,12 +64,6 @@ const executeTransfer = async () => {
   const ok = await family.transfer(transferAmount.value)
   if (ok) {
     isTransferModalOpen.value = false
-  } else {
-    if (!family.card?.isActive) {
-      family.setNotice('error', 'Детская карта заблокирована. Разблокируйте её для переводов.')
-    } else {
-      family.setNotice('error', 'Недостаточно средств или неверная сумма')
-    }
   }
 }
 
@@ -452,7 +446,7 @@ const categoriesStats = computed(() => {
           </div>
           <p class="text-[14px] text-black/50 dark:text-white/50 mb-2">Для {{ family.child?.name || 'ребёнка' }}</p>
           <div class="bg-black/5 dark:bg-[#2C2C2E] rounded-2xl p-4 flex justify-between items-center mb-4 border border-transparent dark:border-white/5">
-            <input v-model.number="transferAmount" type="number" inputmode="numeric" class="bg-transparent text-3xl font-bold w-full outline-none" />
+            <input v-model.number="transferAmount" type="number" inputmode="decimal" min="0.01" step="0.01" class="bg-transparent text-3xl font-bold w-full outline-none" />
             <span class="text-[16px] font-semibold text-black/40 dark:text-white/40">BYN</span>
           </div>
           <p class="text-[15px] mb-3">Карманные</p>

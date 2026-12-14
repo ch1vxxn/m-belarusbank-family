@@ -15,9 +15,31 @@ import (
 // FamilyState — ответ эндпоинта GET /api/family/state:
 // текущие балансы родителя и ребёнка + список задач (To-Do).
 type FamilyState struct {
-	ParentBalance float64  `json:"parentBalance"`
-	ChildBalance  float64  `json:"childBalance"`
-	Tasks         []string `json:"tasks"`
+	ParentBalance float64        `json:"parentBalance"`
+	ChildBalance  float64        `json:"childBalance"`
+	Tasks         []string       `json:"tasks"`
+	Cards         []parentCard   `json:"cards"`
+	Children      []childProfile `json:"children"`
+}
+
+type parentCard struct {
+	ID            int     `json:"id"`
+	Title         string  `json:"title"`
+	Subtitle      string  `json:"subtitle"`
+	Balance       float64 `json:"balance"`
+	Design        string  `json:"design"`
+	MaskedNumber  string  `json:"maskedNumber"`
+	IsActive      bool    `json:"isActive"`
+	PaymentSystem string  `json:"paymentSystem"`
+}
+
+type childProfile struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Age      int     `json:"age"`
+	Initials string  `json:"initials"`
+	AgeGroup string  `json:"ageGroup"`
+	Balance  float64 `json:"balance"`
 }
 
 // transferRequest — тело запроса POST /api/family/transfer.
@@ -70,6 +92,13 @@ func (s *familyService) buildState() FamilyState {
 		ParentBalance: s.ParentBalance,
 		ChildBalance:  s.ChildBalance,
 		Tasks:         tasksCopy,
+		Cards: []parentCard{{
+			ID: 1, Title: "Карта 1", Subtitle: "Экономный", Balance: s.ParentBalance,
+			Design: "default", MaskedNumber: "**** **** **** 9883", IsActive: true, PaymentSystem: "VISA",
+		}},
+		Children: []childProfile{{
+			ID: "child-1", Name: "Миша", Age: 10, Initials: "МП", AgeGroup: "7-13", Balance: s.ChildBalance,
+		}},
 	}
 }
 

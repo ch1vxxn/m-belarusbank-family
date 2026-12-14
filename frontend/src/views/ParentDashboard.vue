@@ -15,10 +15,10 @@ const isRefreshing = ref(false)
 
 const refreshData = async () => {
   isRefreshing.value = true
-  await family.initFamilyData() // <--- Теперь обновляем данные с сервера
+  const refreshed = await family.initFamilyData()
   setTimeout(() => {
     isRefreshing.value = false
-    family.setNotice('success', 'Данные обновлены')
+    if (refreshed) family.setNotice('success', 'Данные обновлены')
   }, 800)
 }
 

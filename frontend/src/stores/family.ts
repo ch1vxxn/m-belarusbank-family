@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { fetchFamilyState, addChildApi, transferMoney, addCardApi } from '@/api/familyApi'
+import { fetchFamilyState, addChildApi, transferMoney, addCardApi, isDemoMode } from '@/api/familyApi'
 import type { 
   ChildProfile, 
   ChildCard, 
@@ -31,6 +31,8 @@ export const useFamilyStore = defineStore('family', () => {
   const children = ref<(ServerChild & { card: ChildCard; permissions: Record<string, boolean>; limits: Record<string, number> })[]>([])
   
   const activeChildIndex = ref(0)
+  let demoInitialized = false
+  let transferPending = false
 
   // ── ГЕТТЕРЫ АКТИВНОГО РЕБЁНКА ──
   const child = computed(() => {
@@ -124,6 +126,8 @@ export const useFamilyStore = defineStore('family', () => {
 
   // 1. Загрузка данных при старте (GET)
   async function initFamilyData() {
+    if (isDemoMode && demoInitialized) return true
+
     try {
       const data = await fetchFamilyState()
       
@@ -143,10 +147,12 @@ export const useFamilyStore = defineStore('family', () => {
           }
         }))
       }
-      childBalance.value = data.childBalance
+      demoInitialized = isDemoMode
+      return true
     } catch (e) {
       console.error('Go-сервер недоступен:', e)
       setNotice('error', 'Сервер не отвечает')
+      return false
     }
   }
 
@@ -185,12 +191,29 @@ export const useFamilyStore = defineStore('family', () => {
   // 4. Перевод (POST)
   async function transfer(amount: number) {
     const activeCard = cards.value[currentCardIndex.value]
-    if (!activeCard || amount <= 0 || amount > activeCard.balance) return false
+    const recipient = child.value
+    if (transferPending) return false
+    if (recipient && !recipient.card.isActive) {
+      setNotice('error', 'Детская карта заблокирована. Разблокируйте её для переводов.')
+      return false
+    }
+    const amountInKopecks = Math.round(amount * 100)
+    if (!recipient || !activeCard?.isActive || !Number.isFinite(amount) || amount <= 0
+      || amount !== amountInKopecks / 100 || amount > activeCard.balance) {
+      setNotice('error', 'Проверьте сумму перевода и баланс карты')
+      return false
+    }
 
+    transferPending = true
     try {
-      const response = await transferMoney(amount)
-      activeCard.balance = response.parentBalance
-      childBalance.value = response.childBalance
+      if (isDemoMode) {
+        activeCard.balance = (Math.round(activeCard.balance * 100) - amountInKopecks) / 100
+        recipient.balance = (Math.round(recipient.balance * 100) + amountInKopecks) / 100
+      } else {
+        const response = await transferMoney(amount)
+        activeCard.balance = response.parentBalance
+        recipient.balance = response.childBalance
+      }
       
       pushTransaction('Перевод от родителя', amount)
       setNotice('success', `Переведено ${formatMoney(amount)}`)
@@ -199,6 +222,8 @@ export const useFamilyStore = defineStore('family', () => {
       const message = e instanceof Error ? e.message : 'Ошибка перевода'
       setNotice('error', message)
       return false
+    } finally {
+      transferPending = false
     }
   }
 

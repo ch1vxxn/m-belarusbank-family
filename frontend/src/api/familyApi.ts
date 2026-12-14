@@ -10,7 +10,7 @@
 import type { FamilyState, TransferRequest, TransferResponse, AgeGroup } from '@/types'
 
 /** Демо-режим: сайт работает не на localhost (GitHub Pages и т.п.). */
-const IS_DEMO = !window.location.hostname.includes('localhost')
+export const isDemoMode = window.location.hostname !== 'localhost'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
@@ -79,7 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // ─── СУЩЕСТВУЮЩИЕ МЕТОДЫ ───
 
 export function fetchFamilyState(): Promise<FamilyState> {
-  if (IS_DEMO) {
+  if (isDemoMode) {
     return Promise.resolve({
       parentBalance: 2000,
       childBalance: 30,
@@ -112,13 +112,6 @@ export function fetchFamilyState(): Promise<FamilyState> {
 }
 
 export function transferMoney(amount: number): Promise<TransferResponse> {
-  if (IS_DEMO) {
-    return Promise.resolve({
-      parentBalance: 2000 - amount,
-      childBalance: 30 + amount,
-      message: 'Перевод выполнен успешно',
-    })
-  }
   const body: TransferRequest = { amount }
   return request<TransferResponse>('/api/family/transfer', {
     method: 'POST',
@@ -130,7 +123,7 @@ export function transferMoney(amount: number): Promise<TransferResponse> {
 // ─── НОВЫЕ МЕТОДЫ (ДЛЯ ИНТЕГРАЦИИ С GO) ───
 
 export function addCardApi(design: string): Promise<ApiCard> {
-  if (IS_DEMO) {
+  if (isDemoMode) {
     return Promise.resolve({
       id: Date.now(),
       title: 'Детская карта',
@@ -150,7 +143,7 @@ export function addCardApi(design: string): Promise<ApiCard> {
 }
 
 export function addChildApi(data: { name: string; age: number; ageGroup: AgeGroup; initials: string }): Promise<ApiChild> {
-  if (IS_DEMO) {
+  if (isDemoMode) {
     return Promise.resolve({
       id: `child-${Date.now()}`,
       name: data.name,
@@ -168,7 +161,7 @@ export function addChildApi(data: { name: string; age: number; ageGroup: AgeGrou
 }
 
 export function sendMoneyRequestApi(amount: number, reason: string): Promise<ApiRequest> {
-  if (IS_DEMO) {
+  if (isDemoMode) {
     return Promise.resolve({
       id: `req-${Date.now()}`,
       amount,
@@ -187,7 +180,7 @@ export function sendMoneyRequestApi(amount: number, reason: string): Promise<Api
 }
 
 export function approveRequestApi(): Promise<ApiRequest> {
-  if (IS_DEMO) {
+  if (isDemoMode) {
     return Promise.resolve({
       id: `req-${Date.now()}`,
       amount: 0,
