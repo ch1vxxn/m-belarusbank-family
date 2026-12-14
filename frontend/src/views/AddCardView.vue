@@ -27,6 +27,9 @@ const designs = [
   { id: 'glass', label: 'Стекло', style: 'linear-gradient(135deg, #8e9eab 0%, #eef2f3 100%)' }
 ] as const
 
+type CardDesign = (typeof designs)[number]['id']
+const selectedDesign = ref<CardDesign>(designs[0].id)
+
 const goBack = () => {
   errorMsg.value = ''
   if (step.value > 1) {
@@ -90,14 +93,14 @@ const validateAndNext = () => {
 }
 
 // Выбор дизайна и завершение (Шаг 2)
-const selectDesign = (id: 'emerald' | 'sunset' | 'sky' | 'glass') => {
-  family.setCardDesign(id)
+const selectDesign = (id: CardDesign) => {
+  selectedDesign.value = id
   step.value = 3 // Переходим к экрану "Готово"
 }
 
 // Завершение и возврат на главную
 const finish = () => {
-  family.addCard(family.cardDesign)
+  family.addCard(selectedDesign.value)
   family.setNotice('success', 'Новая карта успешно добавлена!')
   router.push('/')
 }
