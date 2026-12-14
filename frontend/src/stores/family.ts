@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { fetchFamilyState, addChildApi, transferMoney, addCardApi, isDemoMode } from '@/api/familyApi'
+import { fetchFamilyState, fetchFamilyTransfers, addChildApi, transferMoney, addCardApi, isDemoMode } from '@/api/familyApi'
 import type { 
   ChildProfile, 
   ChildCard, 
@@ -58,14 +58,19 @@ export const useFamilyStore = defineStore('family', () => {
   const isAnyModalOpen = ref(false)
   const allowances = ref({ isActive: true, amount: 10 })
 
-  const transactionsByChild = ref<Record<string, Transaction[]>>({
+  const transactionsByChild = ref<Record<string, Transaction[]>>(isDemoMode ? {
     'child-1': [
       { id: 't1', merchant: 'Мама: Молодец!', category: 'topup', amount: 10.0, date: '2026-10-24', time: '15:05' },
       { id: 't2', merchant: 'Минский метрополитен', category: 'transport', amount: -1.6, date: '2026-10-24', time: '10:05' },
       { id: 't3', merchant: 'Бургерная «Обед»', category: 'food', amount: -7.9, date: '2026-10-23', time: '17:05' },
     ],
+  } : {})
+  const transfersByChild = ref<Record<string, Transaction[]>>({})
+  const transactions = computed(() => {
+    const id = child.value?.id ?? ''
+    return [...(transfersByChild.value[id] ?? []), ...(transactionsByChild.value[id] ?? [])]
+      .sort((first, second) => second.date.localeCompare(first.date) || second.time.localeCompare(first.time))
   })
-  const transactions = computed(() => transactionsByChild.value[child.value?.id ?? ''] ?? [])
 
   const spendingCategories = ref<SpendingCategory[]>([
     { id: 'food', label: 'Еда', isAllowed: true },
@@ -127,6 +132,17 @@ export const useFamilyStore = defineStore('family', () => {
     }
     transactionsByChild.value[childId] = [transaction, ...(transactionsByChild.value[childId] ?? [])]
   }
+
+  function transferTransaction(id: number, amount: number, timestamp: Date): Transaction {
+    return {
+      id: `transfer-${id}`,
+      merchant: 'Перевод от родителя',
+      category: 'topup',
+      amount,
+      date: timestamp.toISOString().slice(0, 10),
+      time: timestamp.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+    }
+  }
   function setNotice(kind: 'success' | 'error', text: string) {
     notice.value = { kind, text }
     setTimeout(() => { notice.value = null }, 3000)
@@ -140,7 +156,17 @@ export const useFamilyStore = defineStore('family', () => {
     if (isDemoMode && demoInitialized) return true
 
     try {
-      const data = await fetchFamilyState()
+      const [data, transfers] = await Promise.all([
+        fetchFamilyState(),
+        isDemoMode ? Promise.resolve([]) : fetchFamilyTransfers(),
+      ])
+      const history: Record<string, Transaction[]> = {}
+      for (const entry of transfers) {
+        const timestamp = new Date(entry.createdAt.replace(' ', 'T') + 'Z')
+        const childHistory = history[entry.childId] ??= []
+        childHistory.push(transferTransaction(entry.id, entry.amount, timestamp))
+      }
+      transfersByChild.value = history
       
       cards.value = data.cards || []
       
@@ -220,13 +246,14 @@ export const useFamilyStore = defineStore('family', () => {
       if (isDemoMode) {
         activeCard.balance = (Math.round(activeCard.balance * 100) - amountInKopecks) / 100
         recipient.balance = (Math.round(recipient.balance * 100) + amountInKopecks) / 100
+        pushTransaction(recipient.id, 'Перевод от родителя', amount)
       } else {
         const response = await transferMoney({ amount, childId: recipient.id, cardId: activeCard.id })
         activeCard.balance = response.parentBalance
         recipient.balance = response.childBalance
+        const entry = transferTransaction(response.transferId, amount, new Date())
+        transfersByChild.value[recipient.id] = [entry, ...(transfersByChild.value[recipient.id] ?? [])]
       }
-      
-      pushTransaction(recipient.id, 'Перевод от родителя', amount)
       setNotice('success', `Переведено ${formatMoney(amount)}`)
       return true
     } catch (e) {

@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFamilyStore } from '@/stores/family'
+import NoticeBanner from '@/components/NoticeBanner.vue'
 import { X, ArrowRight, Check, User } from 'lucide-vue-next'
 import type { AgeGroup } from '@/types'
 
@@ -13,6 +14,7 @@ const name = ref('')
 const birthDate = ref('')
 const isCardOrdered = ref(true)
 const isAgreed = ref(false)
+const isSubmitting = ref(false)
 
 const calculatedAge = computed(() => {
   if (!birthDate.value) return 0
@@ -44,7 +46,8 @@ function nextStep() {
 
 function prevStep() { if (step.value > 1) step.value-- }
 
-function submit() {
+async function submit() {
+  if (isSubmitting.value) return
   if (!isAgreed.value) {
     family.setNotice('error', 'Необходимо согласие на обработку данных')
     return
@@ -52,13 +55,19 @@ function submit() {
   const parts = name.value.trim().split(' ')
   const initials = parts.map(p => p[0]?.toUpperCase() || '').join('').slice(0, 2)
 
-  family.addChild({
-    name: name.value.trim(),
-    age: calculatedAge.value,
-    ageGroup: ageGroup.value,
-    initials: initials || 'Р'
-  })
-  step.value = 4
+  isSubmitting.value = true
+  family.clearNotice()
+  try {
+    const added = await family.addChild({
+      name: name.value.trim(),
+      age: calculatedAge.value,
+      ageGroup: ageGroup.value,
+      initials: initials || 'Р'
+    })
+    if (added) step.value = 4
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -93,6 +102,8 @@ function submit() {
         </div>
         <p class="text-[12px] text-black/50 dark:text-white/50">Шаг {{ step }} из 3</p>
       </div>
+
+      <NoticeBanner v-if="family.notice?.kind === 'error'" :notice="family.notice" @dismiss="family.clearNotice()" />
 
       <!-- ШАГ 1 -->
       <div v-if="step === 1" class="space-y-6 animate-fade-in">
@@ -210,7 +221,7 @@ function submit() {
       <button 
         v-if="step === 3"
         @click="submit"
-        :disabled="!isAgreed"
+        :disabled="!isAgreed || isSubmitting"
         class="w-full max-w-[390px] mx-auto py-4 rounded-xl font-semibold text-[16px] flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
         :class="isAgreed ? 'bg-[#00A651] text-white hover:bg-[#009448]' : 'bg-black/10 dark:bg-white/10 text-black/40 dark:text-white/40'"
       >

@@ -180,6 +180,14 @@ export interface TransferResponse {
   parentBalance: number
   childBalance: number
   message: string
+  transferId: number
+}
+
+export interface ServerTransfer {
+  id: number
+  childId: string
+  amount: number
+  createdAt: string
 }
 
 export interface ApiErrorBody {

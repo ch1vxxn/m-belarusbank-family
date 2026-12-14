@@ -1,18 +1,9 @@
-/**
- * API-слой для запросов к Go-бэкенду.
- *
- * Когда фронтенд запущен локально (http://localhost:5173) — ходит на Go-сервер :8080.
- * Когда открыт на GitHub Pages (https://...github.io) — fetch к localhost заблокирован
- * браузером (private network access), поэтому включается ДЕМО-РЕЖИМ:
- * все методы возвращают встроенные данные, UI остаётся полностью интерактивным.
- */
+import type { FamilyState, ServerTransfer, TransferRequest, TransferResponse, AgeGroup } from '@/types'
 
-import type { FamilyState, TransferRequest, TransferResponse, AgeGroup } from '@/types'
-
-/** Демо-режим: сайт работает не на localhost (GitHub Pages и т.п.). */
-export const isDemoMode = window.location.hostname !== 'localhost'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+const configuredApiUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+// Vite проксирует API на Go независимо от адреса, с которого открыт dev-сервер.
+export const isDemoMode = !import.meta.env.DEV && !configuredApiUrl
+const API_BASE_URL = (configuredApiUrl || import.meta.env.BASE_URL).replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number | null
@@ -117,6 +108,10 @@ export function transferMoney(body: TransferRequest): Promise<TransferResponse> 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export function fetchFamilyTransfers(): Promise<ServerTransfer[]> {
+  return request<ServerTransfer[]>('/api/family/transfers')
 }
 
 // ─── НОВЫЕ МЕТОДЫ (ДЛЯ ИНТЕГРАЦИИ С GO) ───
