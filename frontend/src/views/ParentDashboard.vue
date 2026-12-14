@@ -4,7 +4,6 @@ import { useFamilyStore } from '@/stores/family'
 import BankCard from '@/components/BankCard.vue'
 import AddCard from '@/components/AddCard.vue'
 import NoticeBanner from '@/components/NoticeBanner.vue'
-import ChildAvatar from '@/components/ChildAvatar.vue'
 import { Star, ChevronRight } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 
@@ -87,8 +86,14 @@ const showDev = () => family.setNotice('error', 'Раздел в разрабо�
         <section>
           <RouterLink to="/family" class="flex items-center justify-between rounded-2xl bg-white dark:bg-[#1C1C1E]/80 shadow-sm dark:shadow-none p-4 border border-black/5 dark:border-white/5 transition-colors">
             <div class="flex items-center gap-3">
-              <!-- ЗАЩИТА: если ребенка нет, показываем '?' -->
-              <ChildAvatar :initials="family.child?.initials || '?'" :size="48" />
+              <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#00A651]/10 text-[#00A651] dark:bg-[#00A651]/15">
+                <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="6.5" r="2.5" />
+                  <circle cx="18" cy="6.5" r="2.5" />
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M2 18v-2a4 4 0 0 1 4-4 M22 18v-2a4 4 0 0 0-4-4 M8.5 21v-1.5a3.5 3.5 0 0 1 7 0V21" />
+                </svg>
+              </div>
               <div>
                 <p class="text-[15px] font-medium">Моя семья</p>
                 <p class="text-[13px] text-black/50 dark:text-white/50">{{ family.child?.name || 'Загрузка...' }}, {{ family.child?.age || 0 }} лет</p>
