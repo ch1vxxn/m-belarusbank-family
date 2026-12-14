@@ -4,6 +4,8 @@ import { RouterView, useRoute } from 'vue-router'
 import BottomTabBar from '@/components/BottomTabBar.vue'
 import { useFamilyStore } from '@/stores/family'
 
+defineProps<{ starting: boolean }>()
+
 const route = useRoute()
 const family = useFamilyStore()
 
@@ -118,7 +120,7 @@ const showGrayBg = computed(() => {
           ></div>
         </div>
 
-        <main class="flex-1 overflow-y-auto overflow-x-hidden relative z-10 pb-24" :class="{ 'overflow-hidden': family.isAnyModalOpen }">
+        <main class="flex-1 overflow-y-auto overflow-x-hidden relative z-10 pb-24" :class="{ 'overflow-hidden': family.isAnyModalOpen }" :inert="starting">
           <RouterView v-slot="{ Component, route }">
             <Transition :name="transitionName">
               <component
@@ -131,13 +133,59 @@ const showGrayBg = computed(() => {
           </RouterView>
         </main>
 
-        <BottomTabBar v-if="!hideTabBar" />
+        <BottomTabBar v-if="!hideTabBar" :inert="starting" />
+
+        <Transition name="startup">
+          <div v-if="starting" class="startup-screen" role="status" aria-label="Загрузка приложения">
+            <div class="startup-logo" aria-hidden="true"></div>
+          </div>
+        </Transition>
       </div>
     </div>
   </div>
 </template>
 
 <style>
+.startup-screen {
+  position: absolute;
+  z-index: 55;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--startup-background);
+}
+
+.startup-logo {
+  --logo-size: clamp(84px, 27vw, 112px);
+  width: var(--logo-size);
+  aspect-ratio: 1;
+  border-radius: 12%;
+  /* Show the 126 px logo from the 472 × 994 reference. */
+  background: url('@/assets/splash-reference.png') no-repeat;
+  background-size: calc(var(--logo-size) * 472 / 126) auto;
+  background-position: calc(var(--logo-size) * -164 / 126) calc(var(--logo-size) * -413 / 126);
+  animation: startup-logo-in 420ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes startup-logo-in {
+  from { opacity: 0; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.startup-leave-active {
+  transition: opacity 320ms ease;
+  pointer-events: none;
+}
+
+.startup-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-logo { animation: none; }
+  .startup-leave-active { transition: none; }
+}
+
 .dynamic-island {
   display: none;
 }

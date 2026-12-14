@@ -2,9 +2,7 @@
 
 /* ─── Глобальные стили «М-Беларусбанк Family» ─── */
 
-/* Фон вокруг телефона на десктопе */
 html {
-  background-color: #0a0e14;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -16,7 +14,6 @@ body {
   font-size: 15px;
   line-height: 1.4;
   color: #ffffff;
-  background-color: #0a0e14;
 }
 
 /* Убираем стрелочки в number input (они свои) */
