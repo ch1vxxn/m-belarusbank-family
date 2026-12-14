@@ -156,7 +156,7 @@ const showGrayBg = computed(() => {
 }
 
 .startup-logo {
-  --logo-size: clamp(84px, 27vw, 112px);
+  --logo-size: clamp(76px, 24vw, 100px);
   width: var(--logo-size);
   aspect-ratio: 1;
   border-radius: 12%;
