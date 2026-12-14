@@ -2,9 +2,7 @@
 
 /* ─── Глобальные стили «М-Беларусбанк Family» ─── */
 
-/* Фон вокруг телефона на десктопе */
 html {
-  background-color: #0a0e14;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -16,7 +14,6 @@ body {
   font-size: 15px;
   line-height: 1.4;
   color: #ffffff;
-  background-color: #0a0e14;
 }
 
 /* Убираем стрелочки в number input (они свои) */
@@ -35,32 +32,17 @@ input[type='number'] {
   color: #fff;
 }
 
-/* Скроллбар в тёмной теме */
+/* Убираем скроллбар на всех устройствах */
 ::-webkit-scrollbar {
-  width: 3px;
+  display: none;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+
+* {
+  -ms-overflow-style: none;  /* Для IE и Edge */
+  scrollbar-width: none;     /* Для Firefox */
 }
 
 /* Переходы между экранами (простая анимация) */
 main {
   scroll-behavior: smooth;
-}
-
-/* Скрываем скроллбар, но оставляем возможность скроллить */
-::-webkit-scrollbar {
-  display: none; /* Для Chrome, Safari, Edge */
-}
-
-* {
-  -ms-overflow-style: none;  /* Для IE и Edge */
-  scrollbar-width: none;  /* Для Firefox */
 }

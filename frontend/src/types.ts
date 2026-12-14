@@ -1,12 +1,11 @@
 /**
  * Типы данных «М-Беларусбанк Family».
- *
- * Все структуры повторяют предполагаемые JSON-ответы Go-бэкенда.
- * Демо-данные в store/family.ts используют эти же интерфейсы,
- * чтобы при подключении реального API ничего не сломалось.
  */
 
 // ─── Семья и ребёнок ──────────────────────────────────────────
+
+/** Возрастная группа ребёнка (влияет на права и лимиты) */
+export type AgeGroup = '7-13' | '14-17'
 
 /** Профиль ребёнка (отображается в родительском кабинете и в детском интерфейсе). */
 export interface ChildProfile {
@@ -15,12 +14,17 @@ export interface ChildProfile {
   age: number
   /** Инициалы для аватара, например «МП» */
   initials: string
+  /** Возрастная группа для правил безопасности */
+  ageGroup: AgeGroup
 }
 
 // ─── Карта и финансы ──────────────────────────────────────────
 
+export type ChildCardDesign = 'emerald' | 'sunset' | 'sky' | 'glass'
+
 /** Детская банковская карта. */
 export interface ChildCard {
+  design: ChildCardDesign
   /** Маскированный номер, например «2200 **** **** 1234» */
   maskedNumber: string
   /** Баланс в BYN */
@@ -108,7 +112,7 @@ export interface GoalContribution {
   date: string
   amount: number
   /** Откуда пришли деньги: parent = родитель, chore = выполнил задание */
-  source: 'parent' | 'chore'
+  source: 'parent' | 'child' | 'chore'
   sourceLabel: string
 }
 
@@ -134,16 +138,42 @@ export interface Achievement {
   color: string
 }
 
-// ─── Запросы/ответы API (существующие + новые) ──────────────
+// ─── Запросы/ответы API ────────────────────────────────────────
+
+/** Карта родителя, которая приходит с Go-сервера */
+export interface ParentCard {
+  id: number
+  title: string
+  subtitle: string
+  balance: number
+  design: string
+  maskedNumber: string
+  isActive: boolean
+  paymentSystem: 'VISA' | 'Mastercard'
+}
+
+/** Ребёнок, который приходит с Go-сервера */
+export interface ServerChild {
+  id: string
+  name: string
+  age: number
+  initials: string
+  ageGroup: AgeGroup
+  balance: number
+}
 
 export interface FamilyState {
   parentBalance: number
   childBalance: number
   tasks: string[]
+  cards: ParentCard[]
+  children: ServerChild[]
 }
 
 export interface TransferRequest {
   amount: number
+  childId: string
+  cardId: number
 }
 
 export interface TransferResponse {

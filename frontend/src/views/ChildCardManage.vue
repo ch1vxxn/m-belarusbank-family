@@ -1,72 +1,128 @@
 <script setup lang="ts">
+/**
+ * ChildCardManage — экран управления детской картой.
+ */
+
 import { useRouter } from 'vue-router'
 import { useFamilyStore } from '@/stores/family'
-import { ChevronLeft } from 'lucide-vue-next'
+import { ArrowLeft } from 'lucide-vue-next'
+import BankCard from '@/components/BankCard.vue'
+import BalanceSummary from '@/components/BalanceSummary.vue'
+import LimitSelector from '@/components/LimitSelector.vue'
+import ToggleListItem from '@/components/ToggleListItem.vue'
+import TransactionRow from '@/components/TransactionRow.vue'
 
 const router = useRouter()
 const family = useFamilyStore()
 
-const goBack = () => router.push('/child')
+function goBack(): void {
+  router.push('/')
+}
+
+function formatDate(dateStr: string): string {
+  if (dateStr === 'Сегодня' || dateStr === 'Вчера') return dateStr
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })
+}
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#0A0A0A] text-white font-sans pb-24">
-    <!-- Шапка -->
-    <header class="flex items-center justify-between px-5 pt-8 pb-4">
-      <button @click="goBack" class="flex items-center gap-1 text-white/80 hover:text-white">
-        <ChevronLeft class="w-6 h-6" stroke-width="1.5" />
-        <span class="text-[13px] font-medium">Назад</span>
-      </button>
-      <h1 class="text-[17px] font-semibold">Лимиты и запреты</h1>
-      <div class="w-16"></div>
-    </header>
+  <div class="space-y-6 px-4 pb-12 pt-4">
+    <!-- Кнопка назад -->
+    <button
+      type="button"
+      class="flex items-center gap-2 text-[13px] font-medium text-white/50 transition hover:text-white"
+      @click="goBack"
+    >
+      <ArrowLeft class="size-4" stroke-width="1.5" />
+      Семья
+    </button>
 
-    <main class="px-5 space-y-4">
-      <!-- Блок Лимитов -->
-      <section class="bg-[#1C1C1E] rounded-2xl p-5 space-y-6">
-        <h2 class="text-[15px] font-semibold text-white">Настройка лимитов</h2>
-        
-        <div>
-          <p class="text-[13px] text-white/50 mb-3">Дневной лимит</p>
-          <div class="flex gap-2">
-            <button 
-              v-for="preset in [0, 50, 100, 200]" :key="preset"
-              @click="family.setDailyLimit(preset)"
-              class="flex-1 py-3 rounded-xl text-[14px] transition-colors"
-              :class="family.limits.dailyLimit === preset ? 'bg-[#00A651] text-white font-medium' : 'bg-[#2C2C2E] text-white/60'"
-            >
-              {{ preset === 0 ? 'Нет' : preset + ' BYN' }}
-            </button>
+    <!-- Банковская карта (полная) -->
+    <!-- Используем family.card? и family.childBalanceFormatted -->
+    <BankCard
+      v-if="family.card"
+      :masked-number="family.card.maskedNumber"
+      :balance="family.childBalanceFormatted"
+      :payment-system="family.card.paymentSystem"
+      :is-active="family.card.isActive"
+    />
+
+    <!-- Баланс -->
+    <BalanceSummary
+      :amount="family.childBalanceFormatted"
+      label="Баланс детской карты"
+    />
+
+    <!-- Лимиты -->
+    <div class="rounded-2xl bg-[#2C2C2E] p-4 space-y-5">
+      <h2 class="text-[15px] font-semibold">Настройка лимитов</h2>
+      <LimitSelector
+        title="Дневной лимит"
+        :model-value="family.limits?.dailyLimit || 50"
+        @update:model-value="family.setDailyLimit($event)"
+      />
+      <LimitSelector
+        title="Месячный лимит"
+        :model-value="family.limits?.monthlyLimit || 250"
+        @update:model-value="family.setMonthlyLimit($event)"
+      />
+    </div>
+
+    <!-- Разрешённые категории -->
+    <div class="rounded-2xl bg-[#2C2C2E] p-4">
+      <h2 class="mb-1 text-[15px] font-semibold">Разрешённые категории</h2>
+      <div class="divide-y divide-white/5">
+        <ToggleListItem
+          v-for="cat in family.spendingCategories"
+          :key="cat.id"
+          :label="cat.label"
+          :model-value="cat.isAllowed"
+          @update:model-value="family.toggleSpendingCategory(cat.id)"
+        />
+      </div>
+    </div>
+
+    <!-- История операций (сгруппирована) -->
+    <section>
+      <h2 class="mb-3 text-[15px] font-semibold">История операций</h2>
+      <div class="space-y-4">
+        <div
+          v-for="group in family.transactionsGrouped"
+          :key="group.date"
+          class="rounded-2xl bg-[#2C2C2E] p-4"
+        >
+          <p class="mb-2 text-[13px] font-medium text-white/50">
+            {{ formatDate(group.date) }}
+          </p>
+          <div class="divide-y divide-white/5">
+            <TransactionRow
+              v-for="tx in group.items"
+              :key="tx.id"
+              :merchant="tx.merchant"
+              :category="tx.category"
+              :amount="tx.amount"
+              :time="tx.time"
+            />
           </div>
         </div>
+      </div>
+    </section>
 
-        <div>
-          <p class="text-[13px] text-white/50 mb-3">Недельный лимит</p>
-          <div class="flex gap-2">
-            <button 
-              v-for="preset in [0, 50, 100, 200]" :key="preset"
-              @click="family.setWeeklyLimit(preset)"
-              class="flex-1 py-3 rounded-xl text-[14px] transition-colors"
-              :class="family.limits.weeklyLimit === preset ? 'bg-[#00A651] text-white font-medium' : 'bg-[#2C2C2E] text-white/60'"
-            >
-              {{ preset === 0 ? 'Нет' : preset + ' BYN' }}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Блок Запретов -->
-      <section class="bg-[#1C1C1E] rounded-2xl p-5 space-y-2">
-        <h2 class="text-[15px] font-semibold text-white mb-4">Разрешённые категории</h2>
-        <div class="divide-y divide-white/5">
-          <div v-for="cat in family.spendingCategories" :key="cat.id" class="flex items-center justify-between py-3">
-            <span class="text-[15px]" :class="cat.isAllowed ? 'text-white' : 'text-white/40'">{{ cat.label }}</span>
-            <div @click="family.toggleSpendingCategory(cat.id)" class="w-11 h-6 rounded-full relative cursor-pointer transition-colors duration-300" :class="cat.isAllowed ? 'bg-[#00A651]' : 'bg-white/10'">
-              <div class="w-5 h-5 bg-white rounded-full absolute top-0.5 shadow-sm transition-all duration-300" :class="cat.isAllowed ? 'right-0.5' : 'left-0.5'"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
+    <!-- Кнопка блокировки -->
+    <button
+      v-if="family.card"
+      type="button"
+      class="w-full rounded-xl py-3.5 text-[15px] font-semibold transition"
+      :class="
+        family.card.isActive
+          ? 'border border-red-400/30 text-red-400 hover:bg-red-400/10'
+          : 'bg-[#00A651] text-white hover:bg-[#009448]'
+      "
+      @click="family.toggleCardActive()"
+    >
+      {{ family.card.isActive ? 'Заблокировать карту' : 'Разблокировать карту' }}
+    </button>
   </div>
 </template>
