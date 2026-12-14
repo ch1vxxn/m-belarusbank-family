@@ -418,7 +418,7 @@ const categoriesStats = computed(() => {
 
     <!-- ШТОРКА ПЕРЕВОДА -->
     <Transition name="slide-up">
-      <div v-if="isTransferModalOpen" class="fixed inset-0 z-50 bg-black/60 flex flex-col justify-end" style="height: 100dvh">
+      <div v-if="isTransferModalOpen" class="fixed inset-0 z-50 bg-black/60 flex flex-col justify-end">
         <div class="bg-white dark:bg-[#1C1C1E] w-full rounded-t-[32px] p-6 pb-8 max-h-[90dvh] overflow-y-auto">
           <div class="w-12 h-1.5 bg-black/10 dark:bg-white/20 rounded-full mx-auto mb-6"></div>
           <div class="flex items-center justify-between mb-6">

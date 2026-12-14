@@ -96,56 +96,121 @@ const showGrayBg = computed(() => {
 </script>
 
 <template>
-  <!-- Вокруг телефона: светло-серый днем, темный ночью -->
-  <div class="fixed inset-0 flex items-center justify-center bg-gray-100 dark:bg-[#0a0e14] p-0 md:p-4 overflow-hidden transition-colors duration-300">
-    
-    <!-- Сам телефон: белый днем, черный ночью -->
-    <div class="relative flex h-full w-full flex-col overflow-hidden bg-white dark:bg-[#0A0A0A] text-black dark:text-white shadow-2xl shadow-black/10 dark:shadow-black/50 md:h-[844px] md:max-h-[90vh] md:w-[390px] md:rounded-[40px] md:border md:border-black/5 dark:md:border-white/[0.06] transition-colors duration-300">
-      
-            <!-- ФОНОВЫЕ СЛОИ -->
-      <div class="absolute inset-0 z-0 pointer-events-none">
-        
-        <!-- СЛОЙ 1: Предыдущий градиент -->
-        <div 
-          class="absolute inset-0 transition-opacity duration-700 ease-in-out"
-          :class="showGrayBg ? 'opacity-0' : 'opacity-100'"
-          :style="prevBgStyle"
-        ></div>
+  <div class="fixed inset-0 flex items-center justify-center overflow-hidden bg-gray-100 transition-colors duration-300 dark:bg-[#0a0e14]">
+    <div class="device-frame relative h-full w-full">
+      <div class="device-screen relative flex h-full w-full flex-col overflow-hidden bg-white text-black transition-colors duration-300 dark:bg-[#0A0A0A] dark:text-white">
+        <div class="dynamic-island" aria-hidden="true"></div>
 
-        <!-- СЛОЙ 2: Текущий градиент -->
-        <div 
-          class="absolute inset-0 transition-opacity duration-700 ease-in-out"
-          :class="showGrayBg ? 'opacity-0' : 'opacity-100'"
-          :style="currentBgStyle"
-        ></div>
-        
-        <!-- СЛОЙ 3: Серый фон для "Добавить карту" (СДЕЛАЛИ СПЛОШНЫМ) -->
-        <div 
-          class="absolute inset-0 transition-opacity duration-700 ease-in-out bg-[#F2F2F7] dark:bg-[#1C1C1E]"
-          :class="showGrayBg ? 'opacity-100' : 'opacity-0'"
-        ></div>
+        <div class="absolute inset-0 z-0 pointer-events-none">
+          <div
+            class="absolute inset-0 transition-opacity duration-700 ease-in-out"
+            :class="showGrayBg ? 'opacity-0' : 'opacity-100'"
+            :style="prevBgStyle"
+          ></div>
+          <div
+            class="absolute inset-0 transition-opacity duration-700 ease-in-out"
+            :class="showGrayBg ? 'opacity-0' : 'opacity-100'"
+            :style="currentBgStyle"
+          ></div>
+          <div
+            class="absolute inset-0 transition-opacity duration-700 ease-in-out bg-[#F2F2F7] dark:bg-[#1C1C1E]"
+            :class="showGrayBg ? 'opacity-100' : 'opacity-0'"
+          ></div>
+        </div>
+
+        <main class="flex-1 overflow-y-auto overflow-x-hidden relative z-10 pb-24" :class="{ 'overflow-hidden': family.isAnyModalOpen }">
+          <RouterView v-slot="{ Component, route }">
+            <Transition :name="transitionName">
+              <component
+                :is="Component"
+                :key="route.path"
+                class="absolute inset-0 w-full h-full overflow-y-auto pb-24 transition-colors duration-300"
+                :class="route.path !== '/' ? 'bg-gray-50 dark:bg-[#0A0A0A]' : 'bg-transparent'"
+              />
+            </Transition>
+          </RouterView>
+        </main>
+
+        <BottomTabBar v-if="!hideTabBar" />
       </div>
-
-      <!-- Контент -->
-      <main class="flex-1 overflow-y-auto overflow-x-hidden relative z-10 pb-24" :class="{ 'overflow-hidden': family.isAnyModalOpen }">
-        <RouterView v-slot="{ Component, route }">
-  <Transition :name="transitionName">
-    <component 
-      :is="Component" 
-      :key="route.path" 
-      class="absolute inset-0 w-full h-full overflow-y-auto pb-24 transition-colors duration-300" 
-      :class="route.path !== '/' ? 'bg-gray-50 dark:bg-[#0A0A0A]' : 'bg-transparent'"
-    />
-  </Transition>
-</RouterView>
-      </main>
-
-      <BottomTabBar v-if="!hideTabBar" />
     </div>
   </div>
 </template>
 
 <style>
+.dynamic-island {
+  display: none;
+}
+
+@media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+  .device-frame {
+    box-sizing: content-box;
+    width: 390px;
+    height: 844px;
+    max-height: min(90dvh, calc(100dvh - 52px));
+    padding: 8px;
+    border: 1px solid #545860;
+    border-radius: 51px;
+    background: linear-gradient(145deg, #4e5159, #15171a 24%, #222429 72%, #494d55);
+    box-shadow: inset 0 0 0 1px #ffffff24, inset 0 0 0 4px #0c0d10,
+      0 22px 56px #00000040, 0 4px 12px #00000030;
+  }
+
+  .device-frame::before,
+  .device-frame::after {
+    position: absolute;
+    width: 3px;
+    border-radius: 2px;
+    background: #3b3d44;
+    content: '';
+  }
+
+  .device-frame::before {
+    top: 120px;
+    left: -3px;
+    height: 29px;
+    box-shadow: 0 38px #3b3d44;
+  }
+
+  .device-frame::after {
+    top: 151px;
+    right: -3px;
+    height: 55px;
+  }
+
+  .device-screen {
+    contain: paint;
+    padding-top: 44px;
+    border-radius: 42px;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    z-index: 60;
+    top: 10px;
+    left: 50%;
+    display: block;
+    width: 114px;
+    height: 30px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: #08090b;
+    box-shadow: 0 0 0 1px #ffffff16;
+    pointer-events: none;
+  }
+
+  .dynamic-island::after {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 40%, #343b56, #181c2a 36%, #0e1017 64%);
+    content: '';
+  }
+}
+
 /* PUSH */
 .ios-push-enter-active, .ios-push-leave-active {
   transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
