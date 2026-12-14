@@ -4,6 +4,7 @@ import { fetchFamilyState, addChildApi, transferMoney, addCardApi, isDemoMode } 
 import type { 
   ChildProfile, 
   ChildCard, 
+  ChildCardDesign,
   Transaction, 
   SpendingCategory, 
   SavingsGoal, 
@@ -21,7 +22,9 @@ export interface Notification {
   time: string
   isRead: boolean
   type: 'request' | 'info'
-  payload?: { kind: 'money' | 'permission'; amount?: number; key?: string; design?: string }
+  payload?:
+    | { kind: 'money'; childId: string; amount: number }
+    | { kind: 'design'; childId: string; design: ChildCardDesign }
 }
 
 export const useFamilyStore = defineStore('family', () => {
@@ -53,11 +56,14 @@ export const useFamilyStore = defineStore('family', () => {
   const isAnyModalOpen = ref(false)
   const allowances = ref({ isActive: true, amount: 10 })
 
-  const transactions = ref<Transaction[]>([
-    { id: 't1', merchant: 'Мама: Молодец!', category: 'topup', amount: 10.0, date: '2026-10-24', time: '15:05' },
-    { id: 't2', merchant: 'Минский метрополитен', category: 'transport', amount: -1.6, date: '2026-10-24', time: '10:05' },
-    { id: 't3', merchant: 'Бургерная «Обед»', category: 'food', amount: -7.9, date: '2026-10-23', time: '17:05' },
-  ])
+  const transactionsByChild = ref<Record<string, Transaction[]>>({
+    'child-1': [
+      { id: 't1', merchant: 'Мама: Молодец!', category: 'topup', amount: 10.0, date: '2026-10-24', time: '15:05' },
+      { id: 't2', merchant: 'Минский метрополитен', category: 'transport', amount: -1.6, date: '2026-10-24', time: '10:05' },
+      { id: 't3', merchant: 'Бургерная «Обед»', category: 'food', amount: -7.9, date: '2026-10-23', time: '17:05' },
+    ],
+  })
+  const transactions = computed(() => transactionsByChild.value[child.value?.id ?? ''] ?? [])
 
   const spendingCategories = ref<SpendingCategory[]>([
     { id: 'food', label: 'Еда', isAllowed: true },
@@ -80,7 +86,6 @@ export const useFamilyStore = defineStore('family', () => {
   
   const notice = ref<{ kind: 'success' | 'error'; text: string } | null>(null)
   const currentCardIndex = ref(0)
-  const cardDesign = ref<'emerald' | 'sunset' | 'sky' | 'glass'>('emerald')
   const cardColor = ref<'emerald' | 'gold' | 'purple'>('emerald')
 
   // ── ГЕТТЕРЫ ──
@@ -111,10 +116,11 @@ export const useFamilyStore = defineStore('family', () => {
   function todayISO(): string {
     return new Date().toISOString().slice(0, 10)
   }
-  function pushTransaction(merchant: string, amount: number) {
-    transactions.value.unshift({
+  function pushTransaction(childId: string, merchant: string, amount: number) {
+    const transaction: Transaction = {
       id: `t-${Date.now()}`, merchant, category: amount >= 0 ? 'topup' : 'food', amount, date: todayISO(), time: nowTime(),
-    })
+    }
+    transactionsByChild.value[childId] = [transaction, ...(transactionsByChild.value[childId] ?? [])]
   }
   function setNotice(kind: 'success' | 'error', text: string) {
     notice.value = { kind, text }
@@ -136,8 +142,8 @@ export const useFamilyStore = defineStore('family', () => {
       if (data.children && data.children.length > 0) {
         children.value = data.children.map((c: ServerChild) => ({
           ...c,
-          card: {
-            maskedNumber: '**** **** **** 1111', balance: 0, currency: 'BYN', paymentSystem: 'VISA', isActive: true
+          card: children.value.find((entry) => entry.id === c.id)?.card ?? {
+            maskedNumber: '**** **** **** 1111', balance: 0, currency: 'BYN', paymentSystem: 'VISA', isActive: true, design: 'emerald',
           },
           permissions: {
             qrPay: true, cardPay: true, onlinePay: c.ageGroup === '14-17', friendsTransfer: c.ageGroup === '14-17', cashWithdrawal: false
@@ -176,7 +182,7 @@ export const useFamilyStore = defineStore('family', () => {
       children.value.push({
         ...newChild,
         ageGroup: data.ageGroup,
-        card: { maskedNumber: '**** **** **** 1111', balance: 0, currency: 'BYN', paymentSystem: 'VISA', isActive: true },
+        card: { maskedNumber: '**** **** **** 1111', balance: 0, currency: 'BYN', paymentSystem: 'VISA', isActive: true, design: 'emerald' },
         permissions: { qrPay: true, cardPay: true, onlinePay: isTeen, friendsTransfer: isTeen, cashWithdrawal: isTeen },
         limits: { perPurchase: isTeen ? 100 : 30, dailyLimit: isTeen ? 150 : 50, monthlyLimit: isTeen ? 1000 : 250, approvalThreshold: isTeen ? 100 : 25 },
       })
@@ -215,7 +221,7 @@ export const useFamilyStore = defineStore('family', () => {
         recipient.balance = response.childBalance
       }
       
-      pushTransaction('Перевод от родителя', amount)
+      pushTransaction(recipient.id, 'Перевод от родителя', amount)
       setNotice('success', `Переведено ${formatMoney(amount)}`)
       return true
     } catch (e) {
@@ -230,7 +236,8 @@ export const useFamilyStore = defineStore('family', () => {
   // ── ЛОКАЛЬНЫЕ ЭКШЕНЫ ──
   function depositToGoal(amount: number) {
     const activeCard = cards.value[currentCardIndex.value]
-    if (!activeCard || !card.value?.isActive || amount <= 0 || amount > activeCard.balance) return false
+    const recipient = child.value
+    if (!activeCard || !recipient?.card.isActive || amount <= 0 || amount > activeCard.balance) return false
 
     activeCard.balance -= amount
     savingsGoal.value.current += amount
@@ -238,16 +245,17 @@ export const useFamilyStore = defineStore('family', () => {
     goalHistory.value.unshift({
       id: `gc-${Date.now()}`, date: todayISO(), amount, source: 'parent', sourceLabel: 'Пополнение от родителя',
     })
-    pushTransaction('Пополнение копилки', amount)
+    pushTransaction(recipient.id, 'Пополнение копилки', amount)
     return true
   }
 
   function completeChore(id: string) {
     const chore = chores.value.find((c) => c.id === id)
-    if (!chore || chore.completed) return false
+    const recipient = child.value
+    if (!recipient || !chore || chore.completed) return false
     chore.completed = true
-    childBalance.value += chore.reward
-    pushTransaction(`Задание: ${chore.title}`, chore.reward)
+    recipient.balance += chore.reward
+    pushTransaction(recipient.id, `Задание: ${chore.title}`, chore.reward)
     setNotice('success', `Награда ${formatMoney(chore.reward)} начислена`)
     return true
   }
@@ -256,15 +264,21 @@ export const useFamilyStore = defineStore('family', () => {
     const n = notifications.value.find((x) => x.id === id)
     if (!n) return false
 
-    if (approve && n.payload) {
-      if (n.payload.kind === 'money' && n.payload.amount) {
-        childBalance.value += n.payload.amount
-        pushTransaction('Одобрен запрос ребёнка', n.payload.amount)
-        setNotice('success', 'Запрос одобрен')
+    const request = n.payload
+    if (approve && request) {
+      const recipient = children.value.find((entry) => entry.id === request.childId)
+      if (!recipient) {
+        setNotice('error', 'Профиль ребёнка не найден')
+        return false
       }
-      if (n.payload.kind === 'permission' && n.payload.key === 'design' && n.payload.design) {
-        setCardDesign(n.payload.design as 'emerald' | 'sunset' | 'sky' | 'glass')
-        setNotice('success', `Дизайн «${n.payload.design}» утверждён`)
+
+      if (request.kind === 'money') {
+        recipient.balance += request.amount
+        pushTransaction(recipient.id, 'Одобрен запрос ребёнка', request.amount)
+        setNotice('success', 'Запрос одобрен')
+      } else {
+        recipient.card.design = request.design
+        setNotice('success', `Дизайн «${request.design}» утверждён`)
       }
     } else if (!approve) {
       setNotice('error', 'Запрос отклонён')
@@ -297,7 +311,6 @@ export const useFamilyStore = defineStore('family', () => {
   }
   
   function setCurrentCardIndex(index: number) { currentCardIndex.value = index }
-  function setCardDesign(design: 'emerald' | 'sunset' | 'sky' | 'glass') { cardDesign.value = design }
   function setCardColor(color: 'emerald' | 'gold' | 'purple') { cardColor.value = color }
   function deleteNotification(id: string) { notifications.value = notifications.value.filter((n) => n.id !== id) }
   function setModalState(isOpen: boolean) { isAnyModalOpen.value = isOpen }
@@ -305,10 +318,10 @@ export const useFamilyStore = defineStore('family', () => {
   return {
     cards, addCard, card, childBalance, child, children, activeChildIndex, addChild, limits,
     transactions, spendingCategories, savingsGoal, goalHistory, chores, notifications, notice,
-    currentCardIndex, cardDesign, cardColor, childBalanceFormatted, parentBalance, parentBalanceFormatted,
+    currentCardIndex, cardColor, childBalanceFormatted, parentBalance, parentBalanceFormatted,
     goalProgress, transactionsGrouped, isAnyModalOpen, transfer, depositToGoal, completeChore,
     resolveRequest, clearNotifications, setNotice, setDailyLimit, toggleSpendingCategory, clearNotice,
-    setCurrentCardIndex, deleteNotification, setCardDesign, toggleCardActive, setCardColor,
+    setCurrentCardIndex, deleteNotification, toggleCardActive, setCardColor,
     setPerPurchase, setMonthlyLimit, setApprovalThreshold, permissions, togglePermission,
     toggleAllowance, setAllowanceAmount, allowances, setModalState, initFamilyData,
   }

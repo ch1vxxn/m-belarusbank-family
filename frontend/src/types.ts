@@ -20,8 +20,11 @@ export interface ChildProfile {
 
 // ─── Карта и финансы ──────────────────────────────────────────
 
+export type ChildCardDesign = 'emerald' | 'sunset' | 'sky' | 'glass'
+
 /** Детская банковская карта. */
 export interface ChildCard {
+  design: ChildCardDesign
   /** Маскированный номер, например «2200 **** **** 1234» */
   maskedNumber: string
   /** Баланс в BYN */

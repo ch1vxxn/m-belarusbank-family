@@ -104,16 +104,17 @@ const requestAmount = ref(10)
 const requestReason = ref('')
 
 function sendRequest() {
-  if (requestAmount.value <= 0) return
+  const sender = family.child
+  if (!sender || requestAmount.value <= 0) return
   const reason = requestReason.value.trim() ? ` на ${requestReason.value.trim()}` : ''
   family.notifications.unshift({
     id: `req-${Date.now()}`,
-    title: `Запрос от ${family.child?.name}`,
+    title: `Запрос от ${sender.name}`,
     message: `Можно мне ${requestAmount.value} BYN${reason}?`,
     time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
     isRead: false,
     type: 'request',
-    payload: { kind: 'money', amount: requestAmount.value }
+    payload: { kind: 'money', childId: sender.id, amount: requestAmount.value }
   })
   family.setNotice('success', 'Запрос отправлен родителю!')
   isRequestModalOpen.value = false
@@ -123,7 +124,9 @@ function sendRequest() {
 
 // ── МОИ ЗАПРОСЫ (ШТОРКА) ──
 const isRequestsSheetOpen = ref(false)
-const pendingRequests = computed(() => family.notifications.filter(n => n.type === 'request'))
+const pendingRequests = computed(() => family.notifications.filter(
+  (notification) => notification.type === 'request' && notification.payload?.childId === family.child?.id,
+))
 
 // ── SOS ──
 const isSosModalOpen = ref(false)
@@ -136,25 +139,33 @@ function handleSosLostCard() {
 
 // ── ДИЗАЙН КАРТЫ ──
 const isDesignModalOpen = ref(false)
-const selectedDesign = ref('emerald')
 const cardDesigns = [
   { id: 'emerald', label: 'Изумруд', gradient: 'linear-gradient(135deg, #006837, #00A651)' },
   { id: 'sunset', label: 'Закат', gradient: 'linear-gradient(135deg, #FF512F, #DD2476)' },
   { id: 'sky', label: 'Небо', gradient: 'linear-gradient(135deg, #2193b0, #6dd5ed)' },
   { id: 'glass', label: 'Стекло', gradient: 'linear-gradient(135deg, #8E9EAB, #EEF2F3)' },
-]
+] as const
+const selectedDesign = ref<(typeof cardDesigns)[number]['id']>('emerald')
+
+function openDesignModal() {
+  selectedDesign.value = family.card?.design ?? 'emerald'
+  isDesignModalOpen.value = true
+}
 
 function sendDesignRequest() {
-  const design = selectedDesign.value as 'emerald' | 'sunset' | 'sky' | 'glass'
+  const sender = family.child
+  if (!sender) return
+
+  const design = selectedDesign.value
 
   family.notifications.unshift({
     id: `req-${Date.now()}`,
-    title: `Запрос от ${family.child?.name}`,
+    title: `Запрос от ${sender.name}`,
     message: `Хочу дизайн карты: ${design}`,
     type: 'request',
     isRead: false,
     time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-    payload: { kind: 'permission', key: 'design', design },
+    payload: { kind: 'design', childId: sender.id, design },
   })
   isDesignModalOpen.value = false
   family.setNotice('success', `Запрос на дизайн «${design}» отправлен маме!`)
@@ -421,7 +432,7 @@ function iconByName(name: string) {
       <!-- ═══════════════ ВКЛАДКА: ГЛАВНАЯ ═══════════════ -->
       <div v-if="activeTab === 'home'" class="space-y-5 pt-2">
         <div class="relative overflow-hidden rounded-3xl p-6 shadow-lg text-white"
-          :style="{ backgroundImage: `url(${cardBackgrounds[family.cardDesign] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }">
+          :style="{ backgroundImage: `url(${cardBackgrounds[family.card?.design ?? 'emerald'] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }">
           <div class="absolute inset-0 bg-black/30"></div>
           <div class="relative z-10">
             <div class="flex justify-between items-start mb-6">
@@ -475,10 +486,10 @@ function iconByName(name: string) {
             </div>
             <svg width="48" height="48" viewBox="0 0 48 48" class="shrink-0">
               <circle cx="24" cy="24" r="20" fill="none" stroke="#E5E7EB" stroke-width="4" />
-              <circle cx="24" cy="24" r="20" fill="none" stroke="#00A651" stroke-width="4"
+              <circle v-if="monthlyExpenses.topups > 0" cx="24" cy="24" r="20" fill="none" stroke="#00A651" stroke-width="4"
                 stroke-dasharray="125.6" stroke-dashoffset="50"
                 transform="rotate(-90 24 24)" />
-              <circle cx="24" cy="24" r="20" fill="none" stroke="#EF4444" stroke-width="4"
+              <circle v-if="monthlyExpenses.expenses > 0" cx="24" cy="24" r="20" fill="none" stroke="#EF4444" stroke-width="4"
                 stroke-dasharray="125.6" stroke-dashoffset="100"
                 transform="rotate(-90 24 24)" />
             </svg>
@@ -657,7 +668,7 @@ function iconByName(name: string) {
         <!-- Карта (привязана к isActive) -->
         <div class="relative overflow-hidden rounded-3xl p-6 shadow-lg transition-all duration-500 text-white"
           :class="family.card?.isActive ? '' : 'grayscale opacity-50'"
-          :style="family.card?.isActive ? { backgroundImage: `url(${cardBackgrounds[family.cardDesign] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { background: '#6B7280' }">
+          :style="family.card?.isActive ? { backgroundImage: `url(${cardBackgrounds[family.card.design] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { background: '#6B7280' }">
           <div v-if="family.card?.isActive" class="absolute inset-0 bg-black/30"></div>
           <div v-if="!family.card?.isActive"
             class="absolute top-3 right-3 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded z-10">
@@ -678,7 +689,7 @@ function iconByName(name: string) {
           </div>
         </div>
 
-        <button @click="isDesignModalOpen = true" class="w-full rounded-xl py-3.5 text-center text-[14px] font-semibold bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors">
+        <button @click="openDesignModal" class="w-full rounded-xl py-3.5 text-center text-[14px] font-semibold bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors">
           Дизайн моей карты
         </button>
         <button class="w-full rounded-xl py-3.5 text-center text-[14px] font-semibold bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors">
@@ -772,7 +783,8 @@ function iconByName(name: string) {
         <div v-for="req in pendingRequests" :key="req.id" class="rounded-2xl p-4 mb-3 bg-gray-50 dark:bg-[#2C2C2E]">
           <div class="flex items-center justify-between">
             <p class="text-[14px] font-medium">{{ req.title }}</p>
-            <span class="text-[14px] font-bold">{{ req.payload?.amount?.toFixed(2) || '0.00' }} BYN</span>
+            <span v-if="req.payload?.kind === 'money'" class="text-[14px] font-bold">{{ req.payload.amount.toFixed(2) }} BYN</span>
+            <span v-else-if="req.payload?.kind === 'design'" class="text-[14px] font-bold">Дизайн карты</span>
           </div>
           <p class="text-[12px] text-[#00A651] mt-1 font-medium">Ждём ответа</p>
         </div>

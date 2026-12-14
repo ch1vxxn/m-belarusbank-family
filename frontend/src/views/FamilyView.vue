@@ -89,7 +89,7 @@ onMounted(() => {
           :key="c.id" 
           @click="family.activeChildIndex = index; router.push('/child')"
           class="relative overflow-hidden rounded-2xl p-4 text-white shadow-lg cursor-pointer"
-          :style="{ backgroundImage: `url(${cardBackgrounds[family.cardDesign] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }"
+          :style="{ backgroundImage: `url(${cardBackgrounds[c.card.design] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }"
         >
           <div class="absolute inset-0 bg-black/30"></div>
           <div class="flex justify-between items-start mb-4">

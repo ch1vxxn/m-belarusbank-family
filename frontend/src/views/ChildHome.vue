@@ -125,7 +125,7 @@ const categoriesStats = computed(() => {
       <div
         class="relative overflow-hidden rounded-3xl p-6 text-white shadow-lg mb-6 transition-all duration-500"
         :style="family.card?.isActive
-          ? { backgroundImage: `url(${cardBackgrounds[family.cardDesign] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+          ? { backgroundImage: `url(${cardBackgrounds[family.card.design] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }
           : { background: '#2C2C2E' }"
         :class="{ 'grayscale': !family.card?.isActive }"
       >
@@ -226,7 +226,8 @@ const categoriesStats = computed(() => {
           </div>
 
           <!-- Список операций по датам -->
-          <div class="space-y-6">
+          <p v-if="family.transactions.length === 0" class="text-center text-[13px] text-gray-500 dark:text-gray-400">Операций пока нет</p>
+          <div v-else class="space-y-6">
             <div v-for="group in family.transactionsGrouped" :key="group.date">
               <p class="text-[13px] font-medium text-black/50 dark:text-white/50 mb-3">{{ group.date }}</p>
               
