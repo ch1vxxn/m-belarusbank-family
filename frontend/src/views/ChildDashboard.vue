@@ -380,9 +380,9 @@ function iconByName(name: string) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-white dark:bg-[#0A0A0A] text-black dark:text-white font-sans transition-colors duration-300">
+  <div class="child-dashboard flex flex-col bg-white dark:bg-[#0A0A0A] text-black dark:text-white font-sans transition-colors duration-300">
     <!-- ШАПКА -->
-    <header class="flex items-center justify-between px-5 pt-8 pb-2">
+    <header class="flex shrink-0 items-center justify-between px-5 pt-8 pb-2">
       <button @click="goBack" class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-[#1C1C1E] hover:bg-gray-200 dark:hover:bg-[#2C2C2E] transition-colors">
         <ChevronLeft class="w-6 h-6" />
       </button>
@@ -393,9 +393,14 @@ function iconByName(name: string) {
     </header>
 
     <!-- ОСНОВНОЙ КОНТЕНТ -->
-    <main class="px-5 pb-24 overflow-y-auto">
+    <TransitionGroup
+      tag="main"
+      name="child-tab"
+      class="relative min-h-0 flex-1 overflow-hidden"
+      @before-leave="(panel) => panel.setAttribute('inert', '')"
+    >
       <!-- ═══════════════ ВКЛАДКА: ГЛАВНАЯ ═══════════════ -->
-      <div v-if="activeTab === 'home'" class="space-y-5 pt-2">
+      <div v-if="activeTab === 'home'" key="home" class="child-tab-panel space-y-5">
         <div class="relative overflow-hidden rounded-3xl p-6 shadow-lg text-white"
           :style="{ backgroundImage: `url(${cardBackgrounds[family.card?.design ?? 'emerald'] || cardEmerald})`, backgroundSize: 'cover', backgroundPosition: 'center' }">
           <div class="absolute inset-0 bg-black/30"></div>
@@ -473,7 +478,7 @@ function iconByName(name: string) {
       </div>
 
       <!-- ═══════════════ ВКЛАДКА: ФИНПУТЬ ═══════════════ -->
-      <div v-if="activeTab === 'finpath'" class="space-y-5 pt-2">
+      <div v-if="activeTab === 'finpath'" key="finpath" class="child-tab-panel space-y-5">
         <!-- Верхняя карточка прогресса (динамическая) -->
         <div class="rounded-2xl p-5 bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5">
           <h2 class="text-[17px] font-bold mb-1">Деньги — это навык</h2>
@@ -536,7 +541,7 @@ function iconByName(name: string) {
       </div>
 
       <!-- ═══════════════ ВКЛАДКА: КОПИЛКИ ═══════════════ -->
-      <div v-if="activeTab === 'savings'" class="space-y-5 pt-2">
+      <div v-if="activeTab === 'savings'" key="savings" class="child-tab-panel space-y-5">
         <div class="flex items-center justify-between">
           <h2 class="text-[17px] font-bold">Большие мечты</h2>
           <button @click="isNewGoalModalOpen = true" aria-label="Добавить копилку" class="w-9 h-9 rounded-full bg-[#00A651] text-white flex items-center justify-center hover:bg-[#009448] transition-colors">
@@ -568,7 +573,7 @@ function iconByName(name: string) {
       </div>
 
       <!-- ═══════════════ ВКЛАДКА: ЗАДАНИЯ ═══════════════ -->
-      <div v-if="activeTab === 'tasks'" class="space-y-5 pt-2">
+      <div v-if="activeTab === 'tasks'" key="tasks" class="child-tab-panel space-y-5">
         <h2 class="text-[17px] font-bold">От родителей</h2>
         <p v-if="family.chores.length === 0 && family.child?.id !== 'child-1'" class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">Заданий пока нет</p>
         <div v-for="chore in family.chores" :key="chore.id" class="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-[#1C1C1E]">
@@ -593,7 +598,7 @@ function iconByName(name: string) {
       </div>
 
       <!-- ═══════════════ ВКЛАДКА: ПРОФИЛЬ (динамический) ═══════════════ -->
-      <div v-if="activeTab === 'profile'" class="space-y-5 pt-2">
+      <div v-if="activeTab === 'profile'" key="profile" class="child-tab-panel space-y-5">
         <div class="flex flex-col items-center pt-4">
           <div class="w-20 h-20 rounded-full bg-[#00A651] flex items-center justify-center mb-3">
             <span class="text-white text-2xl font-bold">{{ family.child?.initials || '?' }}</span>
@@ -667,7 +672,7 @@ function iconByName(name: string) {
           Выпускной в 14 и 18
         </button>
       </div>
-    </main>
+    </TransitionGroup>
 
     <!-- ═══════════════ НИЖНИЙ ТАБ-БАР ═══════════════ -->
     <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#1C1C1E] border-t border-gray-100 dark:border-gray-800 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
@@ -879,3 +884,47 @@ function iconByName(name: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.child-dashboard {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.child-tab-panel {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 0.5rem 1.25rem calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+.child-tab-enter-active {
+  z-index: 1;
+  transition: opacity 260ms ease-out, transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.child-tab-leave-active {
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+
+.child-tab-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.child-tab-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .child-tab-enter-active,
+  .child-tab-leave-active {
+    transition: none;
+  }
+
+  .child-tab-enter-from {
+    transform: none;
+  }
+}
+</style>
