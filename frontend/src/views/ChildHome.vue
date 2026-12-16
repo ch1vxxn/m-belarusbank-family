@@ -27,6 +27,21 @@ const isTransferModalOpen = ref(false)
 const isStatsModalOpen = ref(false)
 
 const transferAmount = ref(10)
+const isTransferring = ref(false)
+const transferError = ref('')
+const sourceCard = computed(() => family.cards[family.currentCardIndex])
+const transferValidation = computed(() => {
+  if (!sourceCard.value?.isActive) return 'Выберите активную карту родителя'
+  if (!family.card?.isActive) return 'Детская карта недоступна для перевода'
+  const amount = transferAmount.value
+  if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) / 100 !== amount) {
+    return 'Введите сумму от 0,01 BYN с точностью до копеек'
+  }
+  if (amount > sourceCard.value.balance) return 'Недостаточно средств. Выберите другую карту или уменьшите сумму.'
+  return ''
+})
+
+watch([sourceCard, transferAmount], () => { transferError.value = '' })
 
 // ── Переезжающий индикатор табов ──
 const tabRefs: Record<string, HTMLElement> = {}
@@ -56,14 +71,24 @@ watch([isTransferModalOpen, isStatsModalOpen], ([transfer, stats]) => {
 })
 
 const openTransferModal = () => {
+  transferError.value = ''
+  isCardSelectOpen.value = false
   transferAmount.value = 10
   isTransferModalOpen.value = true
 }
 
 const executeTransfer = async () => {
-  const ok = await family.transfer(transferAmount.value)
-  if (ok) {
-    isTransferModalOpen.value = false
+  if (isTransferring.value || transferValidation.value) return
+  isTransferring.value = true
+  transferError.value = ''
+  try {
+    if (await family.transfer(transferAmount.value)) {
+      isTransferModalOpen.value = false
+    } else {
+      transferError.value = family.notice?.text ?? 'Не удалось выполнить перевод'
+    }
+  } finally {
+    isTransferring.value = false
   }
 }
 
@@ -438,7 +463,7 @@ const categoriesStats = computed(() => {
               </div>
               <span class="text-[15px] font-semibold text-[#00A651]">{{ family.cards[family.currentCardIndex]?.balance.toFixed(2) || '0.00' }} BYN</span>
             </button>
-            <div v-if="isCardSelectOpen" class="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-[#2C2C2E] rounded-xl shadow-xl z-50 overflow-hidden border border-black/5 dark:border-white/5">
+            <div v-if="isCardSelectOpen" class="mt-2 max-h-40 overflow-y-auto bg-white dark:bg-[#2C2C2E] rounded-xl border border-black/5 dark:border-white/5">
               <button v-for="(c, index) in family.cards" :key="c.id" @click="family.setCurrentCardIndex(index); isCardSelectOpen = false" class="w-full text-left p-4 hover:bg-black/5 dark:hover:bg-[#3C3C3E] transition-colors border-b border-black/5 dark:border-white/5 last:border-0 flex justify-between items-center">
                 <div>
                   <p class="text-[14px] font-medium">{{ c.title }} •• {{ c.maskedNumber.slice(-4) }}</p>
@@ -459,7 +484,8 @@ const categoriesStats = computed(() => {
             <button @click="transferAmount = 50" class="px-4 py-2 bg-[#00A651]/10 text-[#00A651] rounded-full text-[13px] font-medium hover:bg-[#00A651]/20 transition-colors">Карманные</button>
             <button @click="transferAmount = 100" class="px-4 py-2 bg-[#00A651]/10 text-[#00A651] rounded-full text-[13px] font-medium hover:bg-[#00A651]/20 transition-colors">Молодец!</button>
           </div>
-          <button @click="executeTransfer" class="w-full bg-[#00A651] text-white py-4 rounded-xl font-semibold text-[16px] shadow-lg shadow-[#00A651]/20 mb-2">Перевести {{ transferAmount }} BYN</button>
+          <p v-if="transferValidation || transferError" role="status" class="mb-3 text-sm text-red-700 dark:text-red-300">{{ transferValidation || transferError }}</p>
+          <button @click="executeTransfer" :disabled="isTransferring || !!transferValidation" class="w-full bg-[#00A651] text-white py-4 rounded-xl font-semibold text-[16px] shadow-lg shadow-[#00A651]/20 mb-2 disabled:opacity-50 disabled:cursor-not-allowed">{{ isTransferring ? 'Переводим…' : `Перевести ${transferAmount} BYN` }}</button>
         </div>
       </div>
     </Transition>
