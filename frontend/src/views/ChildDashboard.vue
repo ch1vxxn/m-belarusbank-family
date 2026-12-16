@@ -116,7 +116,7 @@ function sendRequest() {
     type: 'request',
     payload: { kind: 'money', childId: sender.id, amount: requestAmount.value }
   })
-  family.setNotice('success', 'Запрос отправлен родителю!')
+  family.setNotice('success', 'Запрос отправлен родителям!')
   isRequestModalOpen.value = false
   requestAmount.value = 10
   requestReason.value = ''
@@ -168,7 +168,7 @@ function sendDesignRequest() {
     payload: { kind: 'design', childId: sender.id, design },
   })
   isDesignModalOpen.value = false
-  family.setNotice('success', `Запрос на дизайн «${design}» отправлен маме!`)
+  family.setNotice('success', `Запрос на дизайн «${design}» отправлен родителям!`)
 }
 
 // ── ТРАТЫ ──
@@ -668,9 +668,6 @@ function iconByName(name: string) {
         <button @click="openDesignModal" class="w-full rounded-xl py-3.5 text-center text-[14px] font-semibold bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors">
           Дизайн моей карты
         </button>
-        <button class="w-full rounded-xl py-3.5 text-center text-[14px] font-semibold bg-white dark:bg-[#1C1C1E] shadow-sm border border-black/5 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors">
-          Выпускной в 14 и 18
-        </button>
       </div>
     </TransitionGroup>
 
@@ -806,7 +803,7 @@ function iconByName(name: string) {
           </button>
         </div>
         <button @click="sendDesignRequest" class="w-full bg-[#00A651] text-white py-4 rounded-xl font-semibold hover:bg-[#009448] transition-colors">
-          Отправить маме
+          Отправить родителям
         </button>
       </div>
     </div>
