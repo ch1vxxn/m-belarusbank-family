@@ -84,7 +84,7 @@ func (s familyStore) state(ctx context.Context) (StateResponse, error) {
 	if err != nil {
 		return StateResponse{}, err
 	}
-	rows, err = tx.QueryContext(ctx, "SELECT id, name, age, initials, age_group, balance_cents FROM children ORDER BY rowid")
+	rows, err = tx.QueryContext(ctx, "SELECT id, name, age, initials, age_group, balance_cents FROM children WHERE archived = 0 ORDER BY rowid")
 	if err != nil {
 		return StateResponse{}, err
 	}
@@ -140,6 +140,18 @@ func (s familyStore) addChild(ctx context.Context, profile Child) (Child, error)
 	_, err = s.db.ExecContext(ctx, "INSERT INTO children (id, name, age, initials, age_group) VALUES (?, ?, ?, ?, ?)",
 		profile.ID, profile.Name, profile.Age, profile.Initials, profile.AgeGroup)
 	return profile, err
+}
+
+func (s familyStore) archiveChild(ctx context.Context, id string) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE children SET archived = 1 WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err == nil && count == 0 {
+		return errNotFound
+	}
+	return err
 }
 
 func (s familyStore) addCard(ctx context.Context, design string) (Card, error) {
@@ -198,7 +210,7 @@ func moveFunds(ctx context.Context, tx *sql.Tx, cardID int64, childID string, ce
 	if parent < cents {
 		return TransferResult{}, errNoFunds
 	}
-	err = tx.QueryRowContext(ctx, "SELECT balance_cents FROM children WHERE id = ?", childID).Scan(&child)
+	err = tx.QueryRowContext(ctx, "SELECT balance_cents FROM children WHERE id = ? AND archived = 0", childID).Scan(&child)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TransferResult{}, errNotFound
 	}
@@ -243,7 +255,7 @@ func (s familyStore) createRequest(ctx context.Context, req MoneyRequest) (Money
 	}
 	req.ChildID, req.Status = withDefaultChild(req.ChildID), "pending"
 	var id int64
-	const insert = "INSERT INTO money_requests (child_id, amount_cents, reason) SELECT id, ?, ? FROM children WHERE id = ? RETURNING id"
+	const insert = "INSERT INTO money_requests (child_id, amount_cents, reason) SELECT id, ?, ? FROM children WHERE id = ? AND archived = 0 RETURNING id"
 	err = s.db.QueryRowContext(ctx, insert, cents, req.Reason, req.ChildID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return MoneyRequest{}, errNotFound

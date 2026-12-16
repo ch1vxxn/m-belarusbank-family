@@ -19,7 +19,7 @@ func TestAdminTransferSurvivesRestart(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	if v, err := migrate(ctx, db, "up"); err != nil || v != 1 {
+	if v, err := migrate(ctx, db, "up"); err != nil || v != schemaVersion {
 		t.Fatalf("apply migration: version=%d err=%v", v, err)
 	}
 	handler := newRouter(&apiHandler{
@@ -70,7 +70,7 @@ func TestAdminTransferSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, err := migrate(ctx, db, "up"); err != nil || v != 1 {
+	if v, err := migrate(ctx, db, "up"); err != nil || v != schemaVersion {
 		t.Fatalf("reapply migration: version=%d err=%v", v, err)
 	}
 	store = familyStore{db}
@@ -83,10 +83,24 @@ func TestAdminTransferSurvivesRestart(t *testing.T) {
 	if err != nil || len(history) != 1 || history[0].ChildName != "Катя" || history[0].Amount != 10.25 {
 		t.Fatalf("history after reopen: %+v err=%v", history, err)
 	}
-	if v, err := migrate(ctx, db, "down"); err != nil || v != 0 {
+	request := httptest.NewRequest(http.MethodDelete, "/api/family/child/"+childID, nil)
+	response := httptest.NewRecorder()
+	newRouter(&apiHandler{family: store}).ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("remove profile: %d %s", response.Code, response.Body.String())
+	}
+	state, err = store.state(ctx)
+	if err != nil || len(state.Children) != 1 {
+		t.Fatalf("archived child still listed: %+v, %v", state.Children, err)
+	}
+	history, err = store.history(ctx, childID)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("archived child's history: %+v, %v", history, err)
+	}
+	if v, err := migrate(ctx, db, "down"); err != nil || v != schemaVersion-1 {
 		t.Fatalf("rollback: version=%d err=%v", v, err)
 	}
-	if v, err := migrate(ctx, db, "up"); err != nil || v != 1 {
+	if v, err := migrate(ctx, db, "up"); err != nil || v != schemaVersion {
 		t.Fatalf("apply after rollback: version=%d err=%v", v, err)
 	}
 }

@@ -2,7 +2,7 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFamilyStore } from '@/stores/family'
-import { ChevronLeft, Plus, ShieldCheck } from 'lucide-vue-next'
+import { ChevronLeft, Plus, ShieldCheck, X } from 'lucide-vue-next'
 
 // ── ФОНЫ ДЕТСКИХ КАРТ ──
 import cardEmerald from '@/assets/cards/emerald.png'
@@ -45,6 +45,28 @@ onMounted(() => {
   }, 50)
 })
 
+const childToRemove = ref<{ id: string; name: string } | null>(null)
+const isRemoving = ref(false)
+const removalError = ref('')
+
+function askToRemove(child: { id: string; name: string }) {
+  removalError.value = ''
+  childToRemove.value = child
+}
+
+async function confirmRemoval() {
+  if (!childToRemove.value || isRemoving.value) return
+  isRemoving.value = true
+  removalError.value = ''
+  try {
+    await family.removeChild(childToRemove.value.id)
+    childToRemove.value = null
+  } catch {
+    removalError.value = 'Не удалось убрать профиль. Проверьте подключение и повторите попытку.'
+  } finally {
+    isRemoving.value = false
+  }
+}
 </script>
 
 <template>
@@ -146,8 +168,11 @@ onMounted(() => {
             v-for="(c, index) in family.children" 
             :key="c.id"
             @click="family.activeChildIndex = index; router.push('/child-dashboard')"
-            class="bg-white dark:bg-[#1C1C1E] rounded-[24px] p-5 flex flex-col items-center justify-center aspect-square cursor-pointer hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors border border-black/5 dark:border-white/5 shadow-sm dark:shadow-none"
+            class="relative bg-white dark:bg-[#1C1C1E] rounded-[24px] p-5 flex flex-col items-center justify-center aspect-square cursor-pointer hover:bg-gray-50 dark:hover:bg-[#2C2C2E] transition-colors border border-black/5 dark:border-white/5 shadow-sm dark:shadow-none"
           >
+            <button type="button" :aria-label="'Убрать профиль ' + c.name" @click.stop="askToRemove(c)" class="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/5 text-black/60 hover:bg-black/10 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/20">
+              <X class="size-4" />
+            </button>
             <div class="w-16 h-16 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center mb-3">
               <span class="text-2xl font-bold text-black/80 dark:text-white/80">{{ c.initials }}</span>
             </div>
@@ -160,6 +185,17 @@ onMounted(() => {
         </div>
       </div>
     </main>
+    <div v-if="childToRemove" class="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5" @keydown.esc="!isRemoving && (childToRemove = null)">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="remove-child-title" aria-describedby="remove-child-description" class="w-full max-w-sm rounded-3xl bg-white p-5 shadow-xl dark:bg-[#1C1C1E]">
+        <h2 id="remove-child-title" class="text-lg font-bold">Вы уверены?</h2>
+        <p id="remove-child-description" class="mt-2 text-sm text-black/60 dark:text-white/60">Убрать профиль «{{ childToRemove.name }}» из семьи?</p>
+        <p v-if="removalError" role="alert" class="mt-3 text-sm text-red-700 dark:text-red-300">{{ removalError }}</p>
+        <div class="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" :disabled="isRemoving" @click="childToRemove = null" class="rounded-xl bg-black/5 py-3 font-semibold dark:bg-white/10">Нет</button>
+          <button type="button" :disabled="isRemoving" @click="confirmRemoval" class="rounded-xl bg-[#00A651] py-3 font-semibold text-white disabled:opacity-50">{{ isRemoving ? 'Убираем…' : 'Да' }}</button>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 

@@ -136,6 +136,10 @@ export function addCardApi(design: string): Promise<ApiCard> {
   })
 }
 
+export async function removeChildApi(id: string): Promise<void> {
+  if (!isDemoMode) await request(`/api/family/child/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 export function addChildApi(data: { name: string; age: number; ageGroup: AgeGroup; initials: string }): Promise<ApiChild> {
   if (isDemoMode) {
     return Promise.resolve({

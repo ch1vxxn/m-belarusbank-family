@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { fetchFamilyState, fetchFamilyTransfers, addChildApi, transferMoney, addCardApi, isDemoMode } from '@/api/familyApi'
+import { fetchFamilyState, fetchFamilyTransfers, addChildApi, removeChildApi, transferMoney, addCardApi, isDemoMode } from '@/api/familyApi'
 import type { 
   ChildProfile, 
   ChildCard, 
@@ -226,6 +226,13 @@ export const useFamilyStore = defineStore('family', () => {
   }
 
   // 4. Перевод (POST)
+  async function removeChild(id: string) {
+    await removeChildApi(id)
+    const activeId = child.value?.id
+    children.value = children.value.filter((entry) => entry.id !== id)
+    activeChildIndex.value = Math.max(0, children.value.findIndex((entry) => entry.id === activeId))
+  }
+
   async function transfer(amount: number) {
     const activeCard = cards.value[currentCardIndex.value]
     const recipient = child.value
@@ -375,7 +382,7 @@ export const useFamilyStore = defineStore('family', () => {
   function setModalState(isOpen: boolean) { isAnyModalOpen.value = isOpen }
 
   return {
-    cards, addCard, card, childBalance, child, children, activeChildIndex, addChild, limits,
+    cards, addCard, card, childBalance, child, children, activeChildIndex, addChild, removeChild, limits,
     transactions, spendingCategories, savingsGoals, addSavingsGoal, chores, addChore, notifications, notice,
     currentCardIndex, cardColor, childBalanceFormatted, parentBalance, parentBalanceFormatted,
     transactionsGrouped, isAnyModalOpen, transfer, depositToGoal, completeChore,

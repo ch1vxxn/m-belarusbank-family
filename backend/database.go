@@ -16,7 +16,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 func openDB(path string) (*sql.DB, error) {
 	absolute, err := filepath.Abs(path)
@@ -65,9 +65,13 @@ func migrate(ctx context.Context, db *sql.DB, command string) (int, error) {
 	case "up":
 		if version == 0 {
 			path, nextVersion = "migrations/001_family.up.sql", 1
+		} else if version == 1 {
+			path, nextVersion = "migrations/002_archive_children.up.sql", 2
 		}
 	case "down":
-		if version == 1 {
+		if version == 2 {
+			path, nextVersion = "migrations/002_archive_children.down.sql", 1
+		} else if version == 1 {
 			path, nextVersion = "migrations/001_family.down.sql", 0
 		}
 	case "status":
@@ -87,5 +91,11 @@ func migrate(ctx context.Context, db *sql.DB, command string) (int, error) {
 			return version, err
 		}
 	}
-	return nextVersion, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return version, err
+	}
+	if command == "up" && nextVersion < schemaVersion {
+		return migrate(ctx, db, command)
+	}
+	return nextVersion, nil
 }

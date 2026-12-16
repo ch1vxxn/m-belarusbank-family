@@ -134,7 +134,7 @@ func (h *apiHandler) cors(next http.Handler) http.Handler {
 		w.Header().Add("Vary", "Origin")
 		if origin := r.Header.Get("Origin"); origin == h.origin && origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		}
 		if r.Method == http.MethodOptions {
@@ -156,6 +156,10 @@ func newRouter(h *apiHandler) http.Handler {
 	register("GET /api/family/state", h.handleState)
 	register("POST /api/family/card", h.handleAddCard)
 	register("POST /api/family/child", h.handleAddChild)
+	register("DELETE /api/family/child/{id}", func(w http.ResponseWriter, r *http.Request) {
+		err := h.family.archiveChild(r.Context(), r.PathValue("id"))
+		reply(w, http.StatusOK, map[string]bool{"removed": true}, err)
+	})
 	register("POST /api/family/transfer", h.handleTransfer)
 	register("GET /api/family/transfers", h.handleHistory)
 	api.HandleFunc("POST /api/family/request", requireBearer(h.childToken, h.handleCreateRequest))
