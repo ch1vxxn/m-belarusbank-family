@@ -50,6 +50,16 @@ const family = useFamilyStore()
 
 // ── ТАБЫ ──
 const activeTab = ref('home')
+const cardBackdropColors = {
+  emerald: '#126047',
+  sunset: '#b45b2e',
+  sky: '#226b89',
+  glass: '#647583',
+}
+const backdropColor = computed(() => {
+  const design = family.card?.design
+  return activeTab.value === 'home' && design ? cardBackdropColors[design] : undefined
+})
 
 // ── КАМЕРА QR ──
 const isQrModalOpen = ref(false)
@@ -381,8 +391,11 @@ function iconByName(name: string) {
 
 <template>
   <div class="child-dashboard flex flex-col bg-white dark:bg-[#0A0A0A] text-black dark:text-white font-sans transition-colors duration-300">
+    <Transition name="child-backdrop">
+      <div v-if="backdropColor" :key="backdropColor" class="child-backdrop pointer-events-none absolute inset-0 dark:[--child-screen-base:#0a0a0a]" :style="{ '--card-backdrop': backdropColor }" aria-hidden="true"></div>
+    </Transition>
     <!-- ШАПКА -->
-    <header class="flex shrink-0 items-center justify-between px-5 pt-8 pb-2">
+    <header class="relative flex shrink-0 items-center justify-between px-5 pt-8 pb-2">
       <button @click="goBack" class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-[#1C1C1E] hover:bg-gray-200 dark:hover:bg-[#2C2C2E] transition-colors">
         <ChevronLeft class="w-6 h-6" />
       </button>
@@ -883,6 +896,20 @@ function iconByName(name: string) {
 </template>
 
 <style scoped>
+.child-backdrop {
+  background: radial-gradient(ellipse 120% 85% at 50% 0%, var(--card-backdrop), var(--child-screen-base, #fff) 88%);
+}
+
+.child-backdrop-enter-active,
+.child-backdrop-leave-active {
+  transition: opacity 300ms ease;
+}
+
+.child-backdrop-enter-from,
+.child-backdrop-leave-to {
+  opacity: 0;
+}
+
 .child-dashboard {
   overflow: hidden;
   padding-bottom: 0;
@@ -915,6 +942,8 @@ function iconByName(name: string) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .child-backdrop-enter-active,
+  .child-backdrop-leave-active,
   .child-tab-enter-active,
   .child-tab-leave-active {
     transition: none;
