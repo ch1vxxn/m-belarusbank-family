@@ -81,5 +81,3 @@ Invoke-RestMethod "$base/transfer" -Method Post -ContentType 'application/json' 
 } | ConvertTo-Json)
 Invoke-RestMethod "$base/transfers?childId=$($child.id)"
 ~~~
-
-На защите создайте ребёнка через админку, пополните его баланс, перезапустите сервер и найдите перевод в истории. Затем покажите миграцию и обработку успешного и ошибочного запроса в Postman или PowerShell.
